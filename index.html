@@ -71,6 +71,7 @@ main{flex:1;min-width:0}
 .card h2 .note{font-weight:400;color:var(--faint);font-size:12px;letter-spacing:0}
 .grid{display:grid;gap:20px}
 .g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+.grid>*{min-width:0}
 
 /* ---- KPI ---- */
 .kpis{display:grid;grid-template-columns:1.25fr repeat(5,1fr);gap:14px;margin-bottom:20px}
@@ -209,6 +210,24 @@ input[type=number]{text-align:right;font-family:var(--num);font-variant-numeric:
 .btn.ok:hover{filter:brightness(1.06)}
 .tm .ctl2{display:flex;gap:8px;justify-content:center;width:100%;max-width:400px}
 .tm .ctl2 .btn{flex:1;justify-content:center}
+.tm.big .ctl2{max-width:200px}
+.tm.big .ctl2 .btn{font-size:11.5px;background:transparent;border-color:transparent;color:#b42318}
+.tm.big .rng.segs{font-size:12.5px;font-weight:500;color:var(--sub);margin-top:-6px;line-height:1.5;overflow-wrap:anywhere}
+.tm.pend .clk{color:#b45309}
+.tm-ses div>span{min-width:0;overflow-wrap:anywhere}
+/* 計測の記録（スマホでも横にはみ出さないカード型） */
+.tmlog{max-height:420px;overflow-y:auto;overflow-x:hidden}
+.tl-list{display:flex;flex-direction:column;gap:6px}
+.tl{display:flex;align-items:center;gap:10px;padding:9px 10px;border:1px solid var(--line2);border-radius:10px;background:#fff}
+.tl-m{flex:1;min-width:0}
+.tl-n{font-weight:600;font-size:13px;overflow-wrap:anywhere}
+.tl-n code{font-size:11px;color:#9a3412}
+.tl-d{display:flex;flex-wrap:wrap;gap:2px 12px;font-size:12px;color:var(--sub);margin-top:3px;font-variant-numeric:tabular-nums}
+.tl-d span{overflow-wrap:anywhere}
+.tl-d b{font-family:var(--num);color:var(--text);font-size:13px}
+.tl .btn{flex:none}
+.tl-tot{display:flex;flex-wrap:wrap;justify-content:space-between;gap:4px 12px;margin-top:8px;padding:9px 10px;border-radius:10px;background:#f8f9fc;font-size:12.5px;font-variant-numeric:tabular-nums}
+.tl-tot b{font-family:var(--num)}
 .runlist .ri.pend{background:#fffbeb;border-color:#fde68a}.runlist .ri.pend b.t{color:#92400e}
 .runlist{display:flex;flex-direction:column;gap:8px}
 .runlist .ri{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #bbf7d0;font-size:13px}
@@ -310,6 +329,8 @@ td.l,th.l{text-align:left}
   .tm-bar{gap:8px}.tm-bar>*{width:100%}.tm-bar label.f{min-width:0!important}
   .tm.big{padding:20px 14px 16px}.tm.big .clk{font-size:56px}.tm.big .ctl .btn{height:58px;font-size:18px}
   .tm-ses div{grid-template-columns:46px 1fr 70px 30px}
+  .tm.big .ctl{flex-wrap:wrap}.tm.big .ctl label{width:100%;justify-content:center}.tm.big .ctl .btn{min-width:0}
+  .tl{padding:8px 9px}.tl .btn{padding:6px 10px}
   .row>label.f{flex:1 1 100%}
 }
 @media print{body::before,.side,.top select,.btn{display:none}.wrap{padding:0}.card,.kpi{box-shadow:none}}
@@ -773,7 +794,7 @@ function dashTimeHtml(){
   const tot=sum(X.map(x=>x.sec)),totMh=sum(X.map(x=>x.mh)),pp=X.filter(x=>x.pph&&x.mhP>=1).sort((a,b)=>a.pph-b.pph);
   return`<div class="grid g2" style="grid-template-columns:1fr 1.6fr">
     <div class="card"><h2>出荷時間 いま・今日${Q('shiptime')} <span class="note">${md(today)}（${WD[new Date().getDay()]}）</span></h2>
-      ${ks.length?`<div class="runlist">${ks.map(k=>isPend(R[k])?`<div class="ri pend"><b>${esc(corpName(k))}</b><span class="muted">${hmOf(R[k].start)}〜${hmOf(R[k].stop)}・確定待ち</span><b class="t">${durFmt((R[k].stop-R[k].start)/1000)}</b></div>`:`<div class="ri"><i class="livedot"></i><b>${esc(corpName(k))}</b><span class="muted">${hmOf(R[k].start)}〜・${R[k].n}人</span><b class="t" data-run="${R[k].start}">${durFmt((Date.now()-R[k].start)/1000)}</b></div>`).join('')}</div>`:'<p class="muted" style="margin:0 0 6px">いま計測中の法人はありません。</p>'}
+      ${ks.length?`<div class="runlist">${ks.map(k=>isPend(R[k])?`<div class="ri pend"><b>${esc(corpName(k))}</b><span class="muted">${hmOf(R[k].start)}〜・一時停止中</span><b class="t">${durFmt(tmEl(R[k]))}</b></div>`:`<div class="ri"><i class="livedot"></i><b>${esc(corpName(k))}</b><span class="muted">${hmOf(R[k].start)}〜・${R[k].n}人</span><b class="t" data-run="${tmV0(R[k])}">${durFmt(tmEl(R[k]))}</b></div>`).join('')}</div>`:'<p class="muted" style="margin:0 0 6px">いま計測中の法人はありません。</p>'}
       <div style="margin-top:14px;font-size:12.5px;color:var(--sub)">今日の計測 <b style="font-size:20px;color:var(--text);font-family:var(--num)">${durJ(sum(tt.map(tsec)))}</b>　${new Set(tt.map(t=>t.code)).size}社・${tt.length}回</div>
       ${topT.length?`<table style="margin-top:8px">${topT.map(([k,s])=>`<tr><td class="l">${esc(corpName(k))}</td><td><b>${durJ(s)}</b></td></tr>`).join('')}</table>`:''}
       <button class="btn pri" style="margin-top:14px" onclick="go('timer')">出荷時間の計測画面へ</button></div>
@@ -994,7 +1015,7 @@ function renderCarrier(){
 /* ---------- 出荷時間（法人別ストップウォッチ） ---------- */
 const TIMES=()=>S.times||(S.times=[]);
 const RUN=()=>S.running||(S.running={});
-const tsec=t=>Math.max(0,(t.end-t.start)/1000);
+const tsec=t=>t.sec!=null?Math.max(0,t.sec):Math.max(0,(t.end-t.start)/1000);
 function durFmt(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`}
 function durJ(s){s=Math.round((s||0)/60);const h=Math.floor(s/60),m=s%60;return h?`${h}時間${m?m+'分':''}`:`${m}分`}
 function hmOf(ms){const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
@@ -1010,17 +1031,26 @@ function shipTimeStats(rg){
   return Object.values(by).map(o=>{let pcs=0,items=0,mhP=0;o.dates.forEach(d=>{const v=recs[d]&&recs[d].corp&&recs[d].corp[o.k];if(v&&(v.pcs||v.items)){pcs+=v.pcs||0;items+=v.items||0;mhP+=o.mhD[d]}});
     return Object.assign(o,{n:corpName(o.k),days:o.dates.size,avgSec:o.dates.size?o.sec/o.dates.size:0,perRun:o.cnt?o.sec/o.cnt:0,pcs,items,mhP,pph:mhP?pcs/mhP:null,iph:mhP?items/mhP:null})}).sort((a,b)=>b.sec-a.sec)}
 function todayCorp(code){const d=toDS(new Date()),v=TIMES().filter(t=>t.date===d&&t.code===code);return{sec:sum(v.map(tsec)),cnt:v.length}}
-function tmStart(code){const R=RUN();if(R[code])return;R[code]={start:Date.now(),n:Math.max(1,num(state.tmN[code])||1)};save();renderTmGrid();toast(`${corpName(code)} スタート`)}
-// 流れ：スタート → ストップ（確定待ち：時間が止まる）→ 確定（ここで記録）。確定前なら「続きを計る」「取り消し」ができる
-const isRun=r=>!!(r&&!r.stop),isPend=r=>!!(r&&r.stop);
+// 流れ：スタート → ストップ（一時停止：時間が止まる）→ 再スタート（続きから加算、何回でも）→ 終了（記録してカウントを0に戻す）
+// 計測中の形：{start:最初に押した時刻, n:人数, segs:[[開始,停止],...], seg:いま動いている区間の開始 or null}
+function tmNorm(r){if(r&&!r.segs){r.segs=[];if(r.stop){r.segs.push([r.start,r.stop]);r.seg=null;delete r.stop}else r.seg=r.start}return r}
+const isRun=r=>!!(r&&tmNorm(r).seg),isPend=r=>!!(r&&!tmNorm(r).seg);
+const tmAcc=r=>sum(tmNorm(r).segs.map(s=>s[1]-s[0]));          // 止めた区間の合計(ms)
+const tmEl=r=>(tmAcc(r)+(r.seg?Date.now()-r.seg:0))/1000;       // いまの経過(秒)
+const tmV0=r=>r.seg-tmAcc(r);                                    // ライブ表示用の仮スタート
+const tmLastEnd=r=>r.seg?Date.now():(r.segs.length?r.segs[r.segs.length-1][1]:r.start);
+const segTxt=sg=>sg.map(s=>`${hmOf(s[0])}〜${hmOf(s[1])}`).join(' / ');
+function tmStart(code){const R=RUN(),r=R[code];
+  if(r){tmNorm(r);if(r.seg)return;r.seg=Date.now();save();tmRerender();toast(`${corpName(code)} 再スタート`);return}
+  const t=Date.now();R[code]={start:t,n:Math.max(1,num(state.tmN[code])||1),segs:[],seg:t};save();tmRerender();toast(`${corpName(code)} スタート`)}
 function tmRerender(){if(state.page==='timer'){renderTmGrid();renderTmLog();renderTmSum()}else render()}
-function tmStop(code){const r=RUN()[code];if(!isRun(r))return;r.stop=Date.now();save();tmRerender();toast(`${corpName(code)} ストップ：内容を確認して「確定」を押してください`)}
-function tmConfirm(code){const R=RUN(),r=R[code];if(!isPend(r))return;
-  if(r.stop-r.start<5000&&!confirm('5秒未満です。このまま記録しますか？'))return;
-  TIMES().push({id:r.stop.toString(36)+Math.random().toString(36).slice(2,5),date:toDS(new Date(r.start)),code,start:r.start,end:r.stop,n:r.n||1});delete R[code];save();tmRerender();toast(`${corpName(code)} を確定しました：${durJ((r.stop-r.start)/1000)}`)}
-function tmResume(code){const r=RUN()[code];if(!isPend(r))return;delete r.stop;save();tmRerender();toast('続きを計ります（スタートからの時間で計り続けます）')}
-function tmCancel(code){const r=RUN()[code];if(!r||!confirm(`${corpName(code)} の今回の計測（${hmOf(r.start)}〜）を記録せずに取り消しますか？`))return;delete RUN()[code];save();tmRerender();toast('取り消しました')}
-function tmStopAll(){const ks=Object.keys(RUN()).filter(k=>isRun(RUN()[k]));if(!ks.length)return;if(!confirm(`計測中の ${ks.length}社 をすべてストップします（確定は1社ずつ）。よろしいですか？`))return;const t=Date.now();ks.forEach(k=>RUN()[k].stop=t);save();render();toast('すべてストップしました。1社ずつ確定してください')}
+function tmStop(code){const r=RUN()[code];if(!isRun(r))return;r.segs.push([r.seg,Date.now()]);r.seg=null;save();tmRerender();toast(`${corpName(code)} ストップ（再スタートで続きから計れます）`)}
+function tmFinish(code){const R=RUN(),r=R[code];if(!r)return;tmNorm(r);if(r.seg){r.segs.push([r.seg,Date.now()]);r.seg=null}
+  const ms=tmAcc(r);if(ms<5000&&!confirm('5秒未満です。このまま記録しますか？')){save();tmRerender();return}
+  const end=tmLastEnd(r);TIMES().push({id:end.toString(36)+Math.random().toString(36).slice(2,5),date:toDS(new Date(r.start)),code,start:r.start,end,sec:Math.round(ms/1000),n:r.n||1,segs:r.segs});
+  delete R[code];save();tmRerender();toast(`${corpName(code)} 終了：${durJ(ms/1000)} を記録しました`)}
+function tmCancel(code){const r=RUN()[code];if(!r||!confirm(`${corpName(code)} の今回の計測（${hmOf(r.start)}〜）を記録せずに消しますか？`))return;delete RUN()[code];save();tmRerender();toast('記録せずに消しました')}
+function tmStopAll(){const ks=Object.keys(RUN()).filter(k=>isRun(RUN()[k]));if(!ks.length)return;if(!confirm(`計測中の ${ks.length}社 をすべてストップ（一時停止）します。よろしいですか？`))return;const t=Date.now();ks.forEach(k=>{const r=RUN()[k];r.segs.push([r.seg,t]);r.seg=null});save();render();toast('すべてストップしました')}
 function tmSetN(code,v){v=Math.max(1,num(v)||1);state.tmN[code]=v;const r=RUN()[code];if(r){r.n=v;save()}}
 function tmDel(id){const t=TIMES().find(x=>x.id===id);if(!t||!confirm(`${corpName(t.code)} ${hmOf(t.start)}〜${hmOf(t.end)} の記録を削除しますか？`))return;S.times=TIMES().filter(x=>x.id!==id);save();renderTmGrid();renderTmLog();renderTmSum();toast('削除しました')}
 function tmAdd(){const code=$('#tmACorp').value,d=$('#tmADate').value,a=$('#tmAS').value,b=$('#tmAE').value,n=Math.max(1,num($('#tmAN').value)||1);
@@ -1029,14 +1059,14 @@ function tmAdd(){const code=$('#tmACorp').value,d=$('#tmADate').value,a=$('#tmAS
 function renderTimer(){
   const el=$('#p-timer');if(!state.tmDate)state.tmDate=toDS(new Date());
   if(!CORPS().length){el.innerHTML='<div class="card empty"><h3>法人が登録されていません</h3><p>「設定・データ」の法人欄に「コード 名前」を入れてください。</p></div>';return}
-  el.innerHTML=`<div class="card"><h2>法人別 出荷時間の計測${Q('shiptime')} <span class="note">プルダウンで法人を選び、出荷作業を始めたら「スタート」、終わったら「ストップ」。何回でも計れて、1日の合計になります</span></h2>
+  el.innerHTML=`<div class="card"><h2>法人別 出荷時間の計測${Q('shiptime')} <span class="note">プルダウンで法人を選び、「スタート」で計測、「ストップ」で一時停止、「再スタート」で続きから。作業が終わったら「終了」で記録して0に戻ります</span></h2>
     <div class="tm-bar"><label class="f" style="min-width:min(420px,100%)">計測する法人<select id="tmSel" class="tm-sel"></select></label><span id="tmStats" style="align-self:flex-end"></span><span class="sp" style="flex:1"></span><button class="btn" id="tmStopAll" style="align-self:flex-end">計測中をすべてストップ</button></div>
     <div id="tmGrid"></div>
     <p class="muted" style="margin-top:12px">人数＝その法人の出荷を何人でやったか（人時＝時間×人数）。計測中にページを閉じても、開き直せば続きから計れます（）。</p></div>
   <div class="grid g2" style="grid-template-columns:1fr 1.25fr">
     <div class="card"><h2>計測の記録 <span class="note">間違えたら削除、計り忘れは手入力で追加</span></h2>
       <div class="row" style="margin-bottom:10px"><label class="f">日付<input type="date" id="tmDate" value="${state.tmDate}"></label></div>
-      <div class="tbl" style="max-height:360px"><table id="tmLog"></table></div>
+      <div id="tmLog" class="tmlog"></div>
       <div class="form" style="grid-template-columns:1.6fr 1.1fr .9fr .9fr .6fr auto;margin-top:14px">
         <label class="f">法人<select id="tmACorp">${CORPS().map(c=>`<option value="${esc(c.code)}">${esc(c.code)} ${esc(c.name)}</option>`).join('')}</select></label>
         <label class="f">日付<input type="date" id="tmADate" value="${state.tmDate}"></label>
@@ -1053,27 +1083,31 @@ function renderTmGrid(){const g=$('#tmGrid');if(!g)return;const R=RUN(),all=CORP
   if(!state.tmSel){try{state.tmSel=localStorage.getItem(KEY+'.tmSel')||''}catch(x){}}
   if(!all.some(c=>c.code===state.tmSel))state.tmSel=(Object.keys(R)[0])||(all[0]&&all[0].code)||'';
   // プルダウン（全法人・計測中は●、今日計測済みは✓）
-  const sel=$('#tmSel');sel.innerHTML=all.map(c=>{const t=todayCorp(c.code),x=R[c.code];return`<option value="${esc(c.code)}">${isRun(x)?'● ':isPend(x)?'◐ ':t.cnt?'✓ ':'　 '}${esc(c.code)}　${esc(c.name)}${isRun(x)?'（計測中）':isPend(x)?'（確定待ち）':t.cnt?`（今日 ${durJ(t.sec)}）`:''}</option>`}).join('');sel.value=state.tmSel;
+  const sel=$('#tmSel');sel.innerHTML=all.map(c=>{const t=todayCorp(c.code),x=R[c.code];return`<option value="${esc(c.code)}">${isRun(x)?'● ':isPend(x)?'Ⅱ ':t.cnt?'✓ ':'　 '}${esc(c.code)}　${esc(c.name)}${isRun(x)?'（計測中）':isPend(x)?'（一時停止中）':t.cnt?`（今日 ${durJ(t.sec)}）`:''}</option>`}).join('');sel.value=state.tmSel;
   const c=all.find(x=>x.code===state.tmSel);if(!c){g.innerHTML='';return}
   const r=R[c.code],run=isRun(r),pend=isPend(r),t=todayCorp(c.code),ses=TIMES().filter(x=>x.date===today&&x.code===c.code).sort((a,b)=>a.start-b.start),last=ses[ses.length-1];
   const others=Object.keys(R).filter(k=>k!==c.code);const cc=esc(c.code);
   g.innerHTML=`<div class="tm big${run?' run':pend?' pend':''}">
     <div class="hd"><code>${cc}</code><span>${esc(c.name)}</span>${run?'<i class="livedot"></i>':''}</div>
-    <div class="lb">${run?'計測中':pend?'ストップしました ― 確定すると記録されます':last?'前回の計測':'まだ計測していません'}</div>
-    <div class="clk"${run?` data-run="${r.start}"`:''}>${run?durFmt((Date.now()-r.start)/1000):pend?durFmt((r.stop-r.start)/1000):last?durFmt(tsec(last)):'0:00:00'}</div>
-    <div class="rng">（${run?`${hmOf(r.start)} 〜 <span class="now">計測中</span>`:pend?`${hmOf(r.start)} 〜 ${hmOf(r.stop)}`:last?`${hmOf(last.start)} 〜 ${hmOf(last.end)}`:'-- : -- 〜 -- : --'}）</div>
-    <div class="ctl"><label>人数<input type="number" min="1" step="1" value="${r?r.n:(state.tmN[c.code]||1)}" onchange="tmSetN('${cc}',this.value)"></label>${run?`<button class="btn stop" onclick="tmStop('${cc}')">■ ストップ</button>`:pend?`<button class="btn ok" onclick="tmConfirm('${cc}')">✓ 確定</button>`:`<button class="btn go" onclick="tmStart('${cc}')">▶ スタート</button>`}</div>
-    ${pend?`<div class="ctl2"><button class="btn sm" onclick="tmResume('${cc}')">▶ 続きを計る</button><button class="btn sm danger" onclick="tmCancel('${cc}')">取り消し</button></div>`:''}
+    <div class="lb">${run?'計測中':pend?'一時停止中 ― 再スタートで続きから／終了で記録して0に戻ります':'0:00:00 から計ります'}</div>
+    <div class="clk"${run?` data-run="${tmV0(r)}"`:''}>${r?durFmt(tmEl(r)):'0:00:00'}</div>
+    <div class="rng">${r?`（${hmOf(r.start)} 〜 ${run?'<span class="now">計測中</span>':`${hmOf(tmLastEnd(r))} 一時停止`}）`:last?`前回 ${durFmt(tsec(last))}（${hmOf(last.start)} 〜 ${hmOf(last.end)}）`:'（-- : -- 〜 -- : --）'}</div>
+    ${r&&(r.segs.length>1||(r.segs.length&&r.seg))?`<div class="rng segs">${segTxt(r.segs)}${r.seg?` / ${hmOf(r.seg)}〜`:''}</div>`:''}
+    <div class="ctl"><label>人数<input type="number" min="1" step="1" value="${r?r.n:(state.tmN[c.code]||1)}" onchange="tmSetN('${cc}',this.value)"></label>${run?`<button class="btn stop" onclick="tmStop('${cc}')">■ ストップ</button>`:`<button class="btn go" onclick="tmStart('${cc}')">▶ ${pend?'再スタート':'スタート'}</button>`}${r?`<button class="btn ok" onclick="tmFinish('${cc}')">■ 終了</button>`:''}</div>
+    ${r?`<div class="ctl2"><button class="btn sm danger" onclick="tmCancel('${cc}')">記録せずに消す</button></div>`:''}
     <div class="sub">今日の合計 <b>${durJ(t.sec)}</b>（${t.cnt}回）</div>
-    ${ses.length?`<div class="tm-ses">${ses.map((x,i)=>`<div><span class="muted">${i+1}回目</span><span>（${hmOf(x.start)} 〜 ${hmOf(x.end)}）</span><b>${durFmt(tsec(x))}</b><span class="muted">${x.n||1}人</span></div>`).join('')}</div>`:''}
+    ${ses.length?`<div class="tm-ses">${ses.map((x,i)=>`<div><span class="muted">${i+1}回目</span><span>${x.segs&&x.segs.length>1?segTxt(x.segs):`${hmOf(x.start)} 〜 ${hmOf(x.end)}`}</span><b>${durFmt(tsec(x))}</b><span class="muted">${x.n||1}人</span></div>`).join('')}</div>`:''}
   </div>
-  ${others.length?`<div class="tm-others"><span class="muted">ほかに計測中・確定待ち：</span>${others.map(k=>isPend(R[k])?`<button class="btn sm" onclick="state.tmSel='${esc(k)}';renderTmGrid()">◐ ${esc(corpName(k))} <b style="color:#b45309">確定待ち</b></button>`:`<button class="btn sm" onclick="state.tmSel='${esc(k)}';renderTmGrid()"><i class="livedot"></i> ${esc(corpName(k))} <b data-run="${R[k].start}">${durFmt((Date.now()-R[k].start)/1000)}</b></button>`).join('')}</div>`:''}`;
+  ${others.length?`<div class="tm-others"><span class="muted">ほかに計測中・一時停止中：</span>${others.map(k=>isPend(R[k])?`<button class="btn sm" onclick="state.tmSel='${esc(k)}';renderTmGrid()">Ⅱ ${esc(corpName(k))} <b style="color:#b45309">${durFmt(tmEl(R[k]))}</b></button>`:`<button class="btn sm" onclick="state.tmSel='${esc(k)}';renderTmGrid()"><i class="livedot"></i> ${esc(corpName(k))} <b data-run="${tmV0(R[k])}">${durFmt(tmEl(R[k]))}</b></button>`).join('')}</div>`:''}`;
   const tt=TIMES().filter(t=>t.date===today),nr=Object.keys(R).filter(k=>isRun(R[k])).length,np=Object.keys(R).length-nr;
-  $('#tmStats').innerHTML=`<span class="tm-stat">${nr?'<i class="livedot"></i>':''}計測中 <b>${nr}</b>社</span>${np?` <span class="tm-stat" style="background:#fffaeb;color:#b45309">確定待ち <b>${np}</b>社</span>`:''} <span class="tm-stat">今日の計測 <b>${durJ(sum(tt.map(tsec)))}</b>・${new Set(tt.map(t=>t.code)).size}社</span>`;
+  $('#tmStats').innerHTML=`<span class="tm-stat">${nr?'<i class="livedot"></i>':''}計測中 <b>${nr}</b>社</span>${np?` <span class="tm-stat" style="background:#fffaeb;color:#b45309">一時停止 <b>${np}</b>社</span>`:''} <span class="tm-stat">今日の計測 <b>${durJ(sum(tt.map(tsec)))}</b>・${new Set(tt.map(t=>t.code)).size}社</span>`;
   $('#tmStopAll').style.display=nr?'':'none'}
 function renderTmLog(){const t=$('#tmLog');if(!t)return;const v=TIMES().filter(x=>x.date===state.tmDate).sort((a,b)=>a.start-b.start);
-  t.innerHTML=`<tr><th class="l">法人</th><th>開始</th><th>終了</th><th>時間</th><th>人数</th><th>人時</th><th></th></tr>`+(v.length?v.map(x=>`<tr><td class="l"><code style="font-size:11px;color:#9a3412">${esc(x.code)}</code> ${esc(corpName(x.code))}${x.manual?' <span class="pill n">手入力</span>':''}</td><td>${hmOf(x.start)}</td><td>${hmOf(x.end)}</td><td><b>${durFmt(tsec(x))}</b></td><td>${x.n||1}</td><td>${fmt(tsec(x)*(x.n||1)/3600,2)}</td><td><button class="btn sm danger" onclick="tmDel('${x.id}')">削除</button></td></tr>`).join('')+
-    `<tr style="background:#f8f9fc"><td class="l"><b>合計</b> <span class="muted">${new Set(v.map(x=>x.code)).size}社・${v.length}回</span></td><td></td><td></td><td><b>${durFmt(sum(v.map(tsec)))}</b></td><td></td><td>${fmt(sum(v.map(x=>tsec(x)*(x.n||1)/3600)),2)}</td><td></td></tr>`:'<tr><td colspan="7" class="l muted">この日の記録はありません</td></tr>')}
+  if(!v.length){t.innerHTML='<p class="muted" style="margin:4px 0">この日の記録はありません</p>';return}
+  t.innerHTML=`<div class="tl-list">${v.map(x=>`<div class="tl"><div class="tl-m"><div class="tl-n"><code>${esc(x.code)}</code> ${esc(corpName(x.code))}${x.manual?' <span class="pill n">手入力</span>':''}</div>
+      <div class="tl-d"><span>${x.segs&&x.segs.length>1?segTxt(x.segs):`${hmOf(x.start)}〜${hmOf(x.end)}`}</span><b>${durFmt(tsec(x))}</b><span>${x.n||1}人・${fmt(tsec(x)*(x.n||1)/3600,2)}人時</span></div></div>
+      <button class="btn sm danger" onclick="tmDel('${x.id}')">削除</button></div>`).join('')}</div>
+    <div class="tl-tot"><span><b>合計</b> ${new Set(v.map(x=>x.code)).size}社・${v.length}回</span><span><b>${durFmt(sum(v.map(tsec)))}</b>・${fmt(sum(v.map(x=>tsec(x)*(x.n||1)/3600)),2)}人時</span></div>`}
 function tmSumTable(X,max){return`<table><tr><th class="l">法人</th><th>計測日数</th><th>回数</th><th>合計時間</th><th>合計人時</th><th>1日平均</th><th>1回平均</th><th>個/人時<br><span class="muted">（計測）</span></th><th>行/人時<br><span class="muted">（計測）</span></th></tr>`+
   X.slice(0,max||999).map(x=>`<tr><td class="l"><code style="font-size:11px;color:#9a3412">${esc(x.k)}</code> <b>${esc(x.n)}</b></td><td>${x.days}日</td><td>${x.cnt}</td><td>${durJ(x.sec)}</td><td>${fmt(x.mh,1)}</td><td>${durJ(x.avgSec)}</td><td>${durJ(x.perRun)}</td><td><b>${x.pph?fmt(x.pph,1):'-'}</b></td><td>${x.iph?fmt(x.iph,1):'-'}</td></tr>`).join('')+'</table>'}
 function renderTmSum(){const el=$('#tmSum');if(!el)return;const rg=tmRange(),X=shipTimeStats(rg);
@@ -1147,7 +1181,7 @@ const GLOSS=[
  {cat:'基本の数字',k:'cnt',t:'出荷件数',y:'送り状数・口数',m:'運送会社ごとに入力した件数（送り状の数）の合計です。送り状の発行・貼付・仕分け・積込みなど、件数に比例する作業の量を表します。',f:'出荷件数 ＝ 運送会社ごとの件数の合計',w:['日次入力','運送会社別','人員計画']},
  {cat:'基本の数字',k:'inbound',t:'入荷アイテム数・入荷数量',m:'その日に入荷した明細の行数と数量です。入荷作業にかかった時間を標準時間から差し引いて評価するために使います（入力は任意）。',w:['日次入力','分析']},
  {cat:'基本の数字',k:'corp',t:'法人別 出荷アイテム数・個数',y:'得意先別',m:'出荷アイテム数（行）と個数を、出荷先の法人（得意先）ごとに分けた数字です。日次入力のプルダウンで法人を選んで入力します（複数選択可・入力は任意）。出荷アイテム数・個数の欄を空にした場合は、法人別の合計が自動で入ります。法人は設定でコードと名前を変更できます。',f:'法人計 ＝ 選んだ法人のアイテム数（個数）の合計\n1行あたり個数 ＝ その法人の個数 ÷ その法人のアイテム数\nカバー率 ＝ 法人計の個数 ÷ 出荷個数全体',w:['日次入力','法人別'],now:c=>{const t=sum((c.cur||[]).map(r=>corpSum(r,'pcs')));return t&&c.A&&c.A.pcs?`${c.rg.label}：法人計 ${fmt(t)}個（全体の ${pct(t/c.A.pcs)}）`:''}},
- {cat:'人と時間',k:'shiptime',t:'出荷時間（法人別・計測）',y:'ストップウォッチ',m:'「出荷時間」画面で、法人ごとの出荷作業をスタート→ストップ→確定で計った時間です（確定した時点で記録。確定前なら続きを計る・取り消しもできます）。1日に何回計っても合計されます。人数を入れておくと人時に直せるので、法人ごとの手間（1人1時間で何個出せたか）を比べられます。計り忘れは手入力で追加、間違いは削除できます。',f:'出荷時間 ＝ ストップした時刻 − スタートした時刻\n計測人時 ＝ 出荷時間（h）× 人数\n個/人時（計測）＝ その法人の出荷個数 ÷ その法人の計測人時\n（日次入力で法人別の個数を入れた日だけで計算）',ex:'ヤマダデンキ 1時間30分 × 2人 ＝ 3人時、出荷 450個 → 150個/人時',w:['出荷時間','ダッシュボード','法人別'],now:c=>{const X=shipTimeStats(tmRange());return X.length?`${tmRange().label}：${X.length}社・合計 ${durJ(sum(X.map(x=>x.sec)))}`:''}},
+ {cat:'人と時間',k:'shiptime',t:'出荷時間（法人別・計測）',y:'ストップウォッチ',m:'「出荷時間」画面で、法人ごとの出荷作業を計った時間です。「スタート」で計り始め、「ストップ」で一時停止（休憩などで止めた間は数えません）、「再スタート」で続きから何回でも計れます。「終了」を押した時点で記録され、カウントは0に戻ります。1日に何回計っても合計されます。人数を入れておくと人時に直せるので、法人ごとの手間（1人1時間で何個出せたか）を比べられます。計り忘れは手入力で追加、間違いは削除できます。',f:'出荷時間 ＝ 動いていた時間の合計（スタート／再スタート〜ストップの合計。一時停止中は含めない）\n計測人時 ＝ 出荷時間（h）× 人数\n個/人時（計測）＝ その法人の出荷個数 ÷ その法人の計測人時\n（日次入力で法人別の個数を入れた日だけで計算）',ex:'ヤマダデンキ 1時間30分 × 2人 ＝ 3人時、出荷 450個 → 150個/人時',w:['出荷時間','ダッシュボード','法人別'],now:c=>{const X=shipTimeStats(tmRange());return X.length?`${tmRange().label}：${X.length}社・合計 ${durJ(sum(X.map(x=>x.sec)))}`:''}},
  {cat:'基本の数字',k:'sales',t:'売上高',m:'その日の出荷分の売上金額（円）です。人時売上高・人件費率の計算に使います。売上高を入れていない日は、売上関係の計算から外します。',w:['日次入力','ダッシュボード']},
  {cat:'人と時間',k:'mh',t:'人時（にんじ）',y:'マンアワー',m:'「1人が1時間働いた量」を1とする作業量の単位です。3人が8時間働けば24人時。人数と時間をまとめて比べられます。',f:'正社員人時 ＝ 正社員の人数 × 1人あたり平均実働時間\nパート人時 ＝ パートの人数 × 1人あたり平均実働時間\n（設定で「合計人時をそのまま入力」にした場合は、入力した値そのもの）',ex:'正社員3人×8時間＋パート4人×6時間 ＝ 24＋24 ＝ 48人時',w:['日次入力','すべての画面']},
  {cat:'人と時間',k:'totalmh',t:'総人時',m:'正社員とパートの人時を足した、その日の作業量の合計です。生産性の計算の分母になります。',f:'総人時 ＝ 正社員人時 ＋ パート人時',w:['すべての画面']},
