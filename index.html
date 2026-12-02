@@ -1,0 +1,1427 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>出荷生産性ボード</title>
+<meta name="theme-color" content="#0a1020">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="出荷ボード">
+<meta name="robots" content="noindex,nofollow">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.117.2/dist/umd/supabase.min.js"></script>
+<script>window.SHUKKA_CLOUD={url:'https://tainiivymfuqzcfvovhb.supabase.co',key:'sb_publishable_UZRZaWYMVqtieO194tQqdg_G_Kbe7gi',email:'shukka-fukuoka@example.com'};</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+:root{
+  --ink:#0a1020;--ink2:#121a2f;--ink3:#1b2540;
+  --accent:#3b5bfd;--accent2:#6d4bff;--cyan:#22c3e6;--accent-l:#eef1ff;
+  --bg:#f4f6fb;--card:#fff;--line:#e5e9f1;--line2:#eef1f6;
+  --text:#0f172a;--sub:#667085;--faint:#98a2b3;
+  --good:#059669;--good-l:#ecfdf5;--bad:#e11d48;--bad-l:#fff1f3;--warn:#d97706;--warn-l:#fffaeb;
+  --r:16px;--shadow:0 1px 2px rgba(16,24,40,.04),0 12px 32px -16px rgba(16,24,40,.12);
+  --num:"Noto Sans JP",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html{-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--text);font-family:"Noto Sans JP",system-ui,sans-serif;font-size:13.5px;line-height:1.6;letter-spacing:.01em}
+body::before{content:"";position:fixed;inset:0 0 auto 240px;height:340px;background:radial-gradient(600px 240px at 85% -40px,rgba(59,91,253,.10),transparent 70%),radial-gradient(500px 200px at 30% -80px,rgba(34,195,230,.08),transparent 70%);pointer-events:none;z-index:0}
+.app{display:flex;min-height:100vh;position:relative;z-index:1}
+
+/* ---- Sidebar ---- */
+.side{width:240px;flex-shrink:0;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;color:#aab4c8;
+  background:linear-gradient(180deg,#0c1326 0%,#0a1020 60%,#080d1a 100%);border-right:1px solid rgba(255,255,255,.04)}
+.brand{padding:22px 20px 20px;display:flex;gap:12px;align-items:center}
+.brand .logo{width:38px;height:38px;border-radius:11px;flex-shrink:0;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent) 0%,var(--accent2) 55%,var(--cyan) 100%);box-shadow:0 8px 20px -6px rgba(59,91,253,.6),inset 0 1px 0 rgba(255,255,255,.25)}
+.brand .logo svg{width:20px;height:20px;color:#fff}
+.brand b{display:block;color:#fff;font-size:14.5px;font-weight:700;letter-spacing:.02em;line-height:1.3}
+.brand small{display:block;color:#6f7b94;font-size:11px;margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:150px}
+.navlbl{padding:14px 22px 6px;font-size:10.5px;letter-spacing:.14em;color:#4f5b75;font-weight:600}
+.nav{padding:0 12px;flex:1}
+.nav button{position:relative;display:flex;align-items:center;gap:12px;width:100%;background:none;border:0;color:#9aa5bb;padding:10px 12px;border-radius:10px;font:inherit;font-size:13.5px;cursor:pointer;text-align:left;margin-bottom:2px;transition:background .15s,color .15s}
+.nav button:hover{background:rgba(255,255,255,.04);color:#e3e8f2}
+.nav button.on{background:linear-gradient(90deg,rgba(59,91,253,.22),rgba(59,91,253,.06));color:#fff;font-weight:600}
+.nav button.on::before{content:"";position:absolute;left:-12px;top:9px;bottom:9px;width:3px;border-radius:0 3px 3px 0;background:linear-gradient(180deg,var(--cyan),var(--accent));box-shadow:0 0 12px rgba(59,91,253,.8)}
+.nav .ic{width:18px;height:18px;display:grid;place-items:center;opacity:.85}
+.nav .ic svg{width:18px;height:18px}
+.nav button.on .ic{opacity:1;color:#8fb0ff}
+.side .foot{margin:12px;padding:14px;border-radius:12px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.05);font-size:11px;color:#6f7b94;line-height:1.7}
+.side .foot .dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:#34d399;box-shadow:0 0 0 3px rgba(52,211,153,.15);margin-right:6px;vertical-align:1px}
+
+/* ---- Top bar ---- */
+main{flex:1;min-width:0}
+.top{position:sticky;top:0;z-index:5;padding:18px 36px;display:flex;align-items:center;gap:16px;
+  background:rgba(244,246,251,.78);backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);border-bottom:1px solid rgba(229,233,241,.7)}
+.top .tt{display:flex;flex-direction:column}
+.top .eyebrow{font-size:10.5px;letter-spacing:.18em;font-weight:700;color:var(--accent);line-height:1.2}
+.top h1{font-size:21px;margin:2px 0 0;font-weight:700;letter-spacing:.02em;line-height:1.3}
+.top .sp{flex:1}
+.top .today{font-size:12px;color:var(--sub);font-family:var(--num)}
+.top select{min-width:170px;border-radius:999px;padding:8px 36px 8px 16px;font-weight:600;background-color:#fff;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.wrap{padding:28px 36px 72px;max-width:1360px}
+.page{display:none}.page.on{display:block;animation:fade .35s ease}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+/* ---- Cards ---- */
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:22px 24px;margin-bottom:20px;box-shadow:var(--shadow)}
+.card h2{font-size:14.5px;font-weight:700;margin:0 0 16px;display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;letter-spacing:.02em}
+.card h2::before{content:"";width:4px;height:14px;border-radius:2px;background:linear-gradient(180deg,var(--cyan),var(--accent));align-self:center}
+.card h2 .note{font-weight:400;color:var(--faint);font-size:12px;letter-spacing:0}
+.grid{display:grid;gap:20px}
+.g2{grid-template-columns:1fr 1fr}.g3{grid-template-columns:repeat(3,1fr)}
+
+/* ---- KPI ---- */
+.kpis{display:grid;grid-template-columns:1.25fr repeat(5,1fr);gap:14px;margin-bottom:20px}
+.wdc{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.kpi{position:relative;overflow:hidden;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:16px 18px 15px;box-shadow:var(--shadow)}
+.kpi .l{font-size:11.5px;color:var(--sub);font-weight:600;letter-spacing:.04em}
+.kpi .v{font-family:var(--num);font-size:clamp(20px,1.85vw,28px);white-space:nowrap;font-weight:700;letter-spacing:-.025em;margin:6px 0 4px;font-variant-numeric:tabular-nums;line-height:1.15}
+.kpi .v small{font-family:"Noto Sans JP";font-size:12px;font-weight:500;color:var(--faint);margin-left:5px;letter-spacing:0}
+.kpi .d{font-size:11.5px}
+.kpi.main{color:#fff;border:0;background:radial-gradient(260px 160px at 100% 0%,rgba(34,195,230,.45),transparent 65%),linear-gradient(135deg,#1a2a7a 0%,#3b5bfd 60%,#6d4bff 110%);box-shadow:0 18px 40px -18px rgba(59,91,253,.7)}
+.kpi.main::after{content:"";position:absolute;right:-30px;bottom:-40px;width:140px;height:140px;border-radius:50%;border:22px solid rgba(255,255,255,.07)}
+.kpi.main .l,.kpi.main .v small,.kpi.main .muted{color:rgba(255,255,255,.72)!important}
+.up{color:var(--good);font-weight:600}.down{color:var(--bad);font-weight:600}
+.kpis.k4{grid-template-columns:repeat(4,1fr)}
+.q{display:inline-grid;place-items:center;width:15px;height:15px;border-radius:50%;font-size:10px;font-weight:700;margin-left:5px;cursor:pointer;vertical-align:1px;background:#eef1f6;color:#667085;border:0;padding:0;font-family:inherit}
+.q:hover{background:var(--accent);color:#fff}
+.kpi.main .q{background:rgba(255,255,255,.2);color:#fff}
+.gl-top{display:flex;gap:12px;align-items:center;flex-wrap:wrap;margin-bottom:18px}
+.gl-top input{flex:1;min-width:240px;height:42px;font-size:14px;padding-left:38px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2398a2b3' stroke-width='2.2' stroke-linecap='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") no-repeat 13px center}
+.gl-cats{display:flex;gap:6px;flex-wrap:wrap}
+.gl-cats button{border:1px solid var(--line);background:#fff;border-radius:999px;padding:5px 12px;font:inherit;font-size:12px;cursor:pointer;color:var(--sub)}
+.gl-cats button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+.gl-sec{margin-bottom:26px}
+.gl-sec>h3{font-size:12px;letter-spacing:.14em;color:var(--accent);margin:0 0 10px;font-weight:700}
+.gl-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.term{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px 18px;box-shadow:var(--shadow);transition:box-shadow .3s,border-color .3s;scroll-margin-top:100px}
+.term.hl{border-color:var(--accent);box-shadow:0 0 0 4px rgba(59,91,253,.15),var(--shadow)}
+.term h4{margin:0 0 2px;font-size:15px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.term h4 small{font-weight:400;color:var(--faint);font-size:11.5px}
+.term p{margin:6px 0 0;color:#475467;font-size:12.8px;line-height:1.8}
+.fx{margin-top:10px;background:#0f172a;color:#e2e8f0;border-radius:10px;padding:10px 12px;font-size:12.5px;line-height:1.9;overflow-x:auto}
+.fx b{color:#93c5fd;font-weight:600}
+.term .ex{margin-top:8px;font-size:12px;color:#475467;background:#f8f9fc;border-radius:8px;padding:8px 10px}
+.term .ex::before{content:"例　";font-weight:700;color:var(--accent)}
+.term .where{margin-top:8px;display:flex;gap:5px;flex-wrap:wrap}
+.term .where span{font-size:11px;background:var(--accent-l);color:var(--accent);border-radius:999px;padding:1px 8px}
+.term .now{margin-top:8px;font-size:12px;color:#0e7a6b;background:#ecfdf8;border-radius:8px;padding:8px 10px}
+@media (max-width:1100px){.gl-grid{grid-template-columns:1fr}}
+@media (max-width:900px){.kpis.k4{grid-template-columns:1fr 1fr}}
+.kpi.main.sales{background:radial-gradient(260px 160px at 100% 0%,rgba(244,114,182,.45),transparent 65%),linear-gradient(135deg,#3b1d7a 0%,#7c3aed 60%,#c026d3 115%);box-shadow:0 18px 40px -18px rgba(124,58,237,.7)}
+.kpi.main .up{color:#a7f3d0}.kpi.main .down{color:#fecdd3}
+
+/* ---- Forms ---- */
+label.f{display:flex;flex-direction:column;gap:6px;font-size:11.5px;color:var(--sub);font-weight:600;letter-spacing:.03em}
+input,select,textarea{font:inherit;font-size:13.5px;border:1px solid #d9dfea;border-radius:10px;padding:8px 12px;background:#fff;color:var(--text);transition:border-color .15s,box-shadow .15s;font-weight:400}
+input,select{height:38px}
+select{appearance:none;-webkit-appearance:none;padding-right:34px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center}
+input:hover,select:hover,textarea:hover{border-color:#c3cbda}
+input:focus,select:focus,textarea:focus{outline:0;border-color:var(--accent);box-shadow:0 0 0 4px rgba(59,91,253,.12)}
+input[type=number]{text-align:right;font-family:var(--num);font-variant-numeric:tabular-nums}
+.btn{font:inherit;font-size:13px;font-weight:600;border:1px solid #d9dfea;background:#fff;border-radius:10px;padding:0 16px;height:38px;display:inline-flex;align-items:center;gap:6px;cursor:pointer;color:var(--text);white-space:nowrap;transition:all .15s;box-shadow:0 1px 2px rgba(16,24,40,.05)}
+.btn:hover{border-color:#c3cbda;background:#f9fafc;transform:translateY(-1px)}
+.btn.pri{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff;box-shadow:0 8px 18px -8px rgba(59,91,253,.75),inset 0 1px 0 rgba(255,255,255,.2)}
+.btn.pri:hover{filter:brightness(1.07)}
+.btn.danger{color:var(--bad);border-color:#fbd0d9}
+.btn.danger:hover{background:var(--bad-l)}
+.btn.sm{height:28px;padding:0 10px;font-size:12px;border-radius:8px}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.form{display:grid;grid-template-columns:160px repeat(6,1fr);gap:14px;align-items:end}
+.grp{border:1px solid var(--line);background:linear-gradient(180deg,#fafbfe,#fff);border-radius:12px;padding:12px 14px;display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.grp.in{background:linear-gradient(180deg,#f2fbf9,#fff);border-color:#d5efe9}
+.grp.in>.t{color:#0e9f8a}
+.grp.car{background:linear-gradient(180deg,#fbf8ff,#fff);border-color:#e9e2fb;gap:14px}
+.grp.car>.t{color:#7c3aed}
+.cr{border-left:1px dashed #e3dcf5;padding-left:12px}.cr:nth-child(2){border-left:0;padding-left:0}
+.cn{font-size:12.5px;font-weight:700;margin-bottom:6px;display:flex;align-items:center;gap:7px}
+.cn i,.dotc{display:inline-block;width:9px;height:9px;border-radius:3px}
+.cr2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.grp.corp{background:linear-gradient(180deg,#fff8f1,#fff);border-color:#fbe0c6;grid-template-columns:1fr}
+.grp.corp>.t{color:#c2410c}
+.ms{position:relative;display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ms-btn{height:38px;min-width:260px;display:inline-flex;align-items:center;gap:8px;padding:0 34px 0 12px;border:1px solid #d9dfea;border-radius:10px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%23667085' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 12px center;font:inherit;font-size:13.5px;color:var(--text);cursor:pointer;text-align:left}
+.ms-btn:hover{border-color:#c3cbda}.ms-btn b{color:#c2410c}
+.ms-pop{position:absolute;top:calc(100% + 6px);left:0;z-index:60;width:380px;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 24px 48px -16px rgba(16,24,40,.28);padding:10px;display:none}
+.ms-pop.on{display:block}
+.ms-pop .ms-q{width:100%;margin-bottom:8px;height:36px}
+.ms-pop .ms-ops{display:flex;gap:6px;margin-bottom:6px}
+.ms-list{max-height:300px;overflow:auto}
+.ms-list label{display:flex;align-items:center;gap:9px;padding:7px 8px;border-radius:8px;font-size:13px;cursor:pointer}
+.ms-list label:hover{background:#fff4ea}
+.ms-list input{width:16px!important;height:16px;margin:0;accent-color:#ea580c;flex:none}
+.ms-list code,.corp-row code{font-family:var(--num);font-size:11px;color:#9a3412;background:#ffedd5;border-radius:5px;padding:1px 6px;flex:none}
+.corp-rows{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.corp-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;border:1px solid #f6e3d0;border-radius:10px;padding:8px 10px;background:#fff}
+.corp-row .nm{grid-column:1/-1;display:flex;align-items:center;gap:7px;font-size:12.5px;font-weight:700;min-width:0}
+.corp-row .nm span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.corp-row .x{margin-left:auto;border:0;background:none;color:#98a2b3;cursor:pointer;font-size:16px;line-height:1;padding:0 2px}
+.corp-row .x:hover{color:var(--bad)}
+/* ---- 出荷時間タイマー ---- */
+.tm-bar{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.tm-bar input[type=search]{width:260px}
+.tm-stat{display:inline-flex;align-items:center;gap:8px;padding:6px 12px;border-radius:10px;background:#f5f7fb;font-size:12.5px;color:var(--sub)}
+.tm-stat b{font-family:var(--num);color:var(--text);font-size:15px}
+.tm-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(232px,1fr));gap:14px;margin-top:16px}
+.tm{background:#fff;border:1px solid var(--line);border-radius:14px;padding:14px 14px 12px;display:flex;flex-direction:column;gap:8px;box-shadow:var(--shadow);transition:border-color .2s,box-shadow .2s}
+.tm.run{border-color:#6ee7b7;background:linear-gradient(180deg,#ecfdf5,#fff 70%);box-shadow:0 0 0 4px rgba(16,185,129,.13),var(--shadow)}
+.tm .hd{display:flex;gap:7px;align-items:center;font-weight:700;font-size:13px;min-width:0}
+.tm .hd span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tm .hd code{font-family:var(--num);font-size:11px;color:#9a3412;background:#ffedd5;border-radius:5px;padding:1px 6px;flex:none}
+.tm .lb{font-size:10.5px;font-weight:700;letter-spacing:.12em;color:var(--faint)}
+.tm.run .lb{color:#059669}
+.tm .clk{font-family:var(--num);font-size:30px;font-weight:700;font-variant-numeric:tabular-nums;letter-spacing:-.02em;line-height:1.1}
+.tm.run .clk{color:#047857}
+.tm .sub{font-size:11.5px;color:var(--sub);min-height:17px}
+.tm .ctl{display:flex;gap:8px;align-items:center;margin-top:2px}
+.tm .ctl label{display:flex;align-items:center;gap:5px;font-size:11.5px;color:var(--sub);font-weight:600}
+.tm .ctl input{width:58px;height:36px;padding:4px 8px}
+.tm .ctl .btn{flex:1;justify-content:center;height:36px}
+.btn.go{background:linear-gradient(135deg,#10b981,#059669);border-color:transparent;color:#fff;box-shadow:0 8px 16px -8px rgba(5,150,105,.7)}
+.btn.stop{background:linear-gradient(135deg,#f43f5e,#e11d48);border-color:transparent;color:#fff;box-shadow:0 8px 16px -8px rgba(225,29,72,.7)}
+.btn.go:hover,.btn.stop:hover{filter:brightness(1.06);background-color:transparent}
+.livedot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#10b981;flex:none;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{opacity:.25;transform:scale(.8)}}
+.tm-sel{height:44px;font-size:15px;font-weight:600}
+#tmGrid{margin-top:16px}
+.tm.big{max-width:560px;margin:0 auto;padding:26px 28px 22px;align-items:center;text-align:center;gap:10px}
+.tm.big .hd{font-size:17px;justify-content:center}
+.tm.big .hd code{font-size:12.5px;padding:2px 8px}
+.tm.big .lb{font-size:11.5px}
+.tm.big .clk{font-size:68px;letter-spacing:-.03em}
+.tm.big .rng{font-family:var(--num);font-size:18px;font-weight:600;color:#475467;font-variant-numeric:tabular-nums;margin-top:-4px}
+.tm.big .rng .now{color:#059669}
+.tm.big .ctl{width:100%;max-width:400px;margin-top:6px}
+.tm.big .ctl .btn{height:52px;font-size:17px;border-radius:14px}
+.tm.big .ctl input{height:52px;width:70px;font-size:16px}
+.tm.big .sub{font-size:13px}
+.tm.big .sub b{font-family:var(--num);color:var(--text)}
+.tm-ses{width:100%;max-width:400px;border-top:1px solid var(--line2);padding-top:8px;display:flex;flex-direction:column;gap:2px}
+.tm-ses div{display:grid;grid-template-columns:52px 1fr 80px 34px;gap:8px;font-size:12.5px;padding:4px 2px;font-variant-numeric:tabular-nums;text-align:left}
+.tm-ses b{text-align:right;font-family:var(--num)}
+.tm-others{display:flex;gap:8px;flex-wrap:wrap;align-items:center;justify-content:center;margin-top:14px;font-size:12.5px}
+.tm-others .btn b{font-family:var(--num);color:#047857}
+.runlist{display:flex;flex-direction:column;gap:8px}
+.runlist .ri{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;background:#ecfdf5;border:1px solid #bbf7d0;font-size:13px}
+.runlist .ri b.t{margin-left:auto;font-family:var(--num);font-size:18px;color:#047857;font-variant-numeric:tabular-nums}
+.form>*,.grp>*{min-width:0}
+.form input,.form select,.grp input{width:100%;min-width:0}
+.grp>.t{grid-column:1/-1;font-size:11px;font-weight:700;color:var(--accent);letter-spacing:.12em}
+
+/* ---- Tables ---- */
+table{border-collapse:separate;border-spacing:0;width:100%;font-size:13px}
+th,td{padding:10px 12px;border-bottom:1px solid var(--line2);text-align:right;white-space:nowrap}
+td{font-family:"Noto Sans JP";font-variant-numeric:tabular-nums}
+th{background:#f8f9fc;color:var(--sub);font-weight:600;font-size:11px;letter-spacing:.06em;position:sticky;top:0;z-index:1;line-height:1.4;border-bottom:1px solid var(--line)}
+tr:hover td{background:#fafbff}
+td.l,th.l{text-align:left}
+.tbl{max-height:540px;overflow:auto;border:1px solid var(--line);border-radius:12px}
+.tbl tr:last-child td{border-bottom:0}
+.pill{display:inline-flex;align-items:center;gap:4px;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:700;font-family:var(--num)}
+.pill::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.8}
+.pill.g{background:var(--good-l);color:var(--good)}.pill.b{background:var(--bad-l);color:var(--bad)}.pill.w{background:var(--warn-l);color:var(--warn)}.pill.n{background:#f2f4f7;color:#475467}
+
+/* ---- Hints ---- */
+.hint{position:relative;display:flex;gap:14px;padding:14px 16px 14px 18px;border-radius:12px;margin-bottom:10px;border:1px solid var(--line);background:#fff;overflow:hidden}
+.hint::before{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:#cbd5e1}
+.hint .ico{flex-shrink:0;width:30px;height:30px;border-radius:9px;display:grid;place-items:center;font-size:13px;font-weight:700;background:#f2f4f7;color:#475467}
+.hint b{display:block;margin-bottom:3px;font-size:13.5px}
+.hint p{margin:0;color:#475467;font-size:12.5px;line-height:1.7}
+.hint.bad::before{background:var(--bad)}.hint.bad .ico{background:var(--bad-l);color:var(--bad)}
+.hint.warn::before{background:#f59e0b}.hint.warn .ico{background:var(--warn-l);color:var(--warn)}
+.hint.good::before{background:#10b981}.hint.good .ico{background:var(--good-l);color:var(--good)}
+.muted{color:var(--faint);font-size:12px}
+.chartbox{position:relative;height:290px}
+
+/* ---- Empty / steps ---- */
+.empty{text-align:center;padding:64px 24px;color:var(--sub);background:radial-gradient(400px 200px at 50% 0%,rgba(59,91,253,.08),transparent 70%),#fff}
+.empty h3{color:var(--text);margin:0 0 10px;font-size:22px;letter-spacing:.02em}
+.steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin:28px 0;text-align:left;counter-reset:s}
+.steps div{background:#fff;border:1px solid var(--line);border-radius:14px;padding:16px;font-size:12.5px;color:#475467;line-height:1.7;box-shadow:var(--shadow)}
+.steps b{display:inline-block;font-size:10.5px;letter-spacing:.14em;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2));padding:2px 9px;border-radius:999px;margin-bottom:8px}
+.big{font-size:30px;font-weight:700;font-family:var(--num)}
+
+/* ---- Result tiles ---- */
+.res{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.res>div{background:#f8f9fc;border:1px solid var(--line2);border-radius:14px;padding:14px 16px}
+.res .l{font-size:11.5px;color:var(--sub);font-weight:600}
+.res .v{font-size:24px;font-weight:700;font-family:var(--num);letter-spacing:-.02em;margin-top:4px;font-variant-numeric:tabular-nums}
+.res .v small{font-size:12px;color:var(--faint);font-weight:500;letter-spacing:0;font-family:"Noto Sans JP"}
+.res .hl{background:linear-gradient(135deg,#111a3a,#1f2d6b);border-color:transparent;color:#fff;box-shadow:0 14px 30px -18px rgba(17,26,58,.8)}
+.res .hl .l,.res .hl small{color:rgba(255,255,255,.65)}
+.preview{margin-top:16px;padding:12px 16px;border-radius:12px;background:#f8f9fc;display:flex;gap:22px;flex-wrap:wrap;font-size:12px;color:var(--sub)}
+.preview b{color:var(--text);font-family:var(--num);font-size:15px;margin-left:4px}
+.toast{position:fixed;right:28px;bottom:28px;background:var(--ink);color:#fff;padding:12px 18px;border-radius:12px;opacity:0;transform:translateY(8px);transition:.25s;pointer-events:none;z-index:50;box-shadow:0 16px 40px -12px rgba(10,16,32,.5);font-weight:500}
+.toast.on{opacity:1;transform:none}
+.explain{background:linear-gradient(135deg,#f3f5ff,#f5fbff);border:1px solid #e3e8ff;border-radius:12px;padding:14px 16px;font-size:12.5px;color:#3b4766;margin-top:14px;line-height:1.8}
+.explain b{color:var(--accent)}
+
+/* ---- Heatmap / weekday ---- */
+.heat{border-spacing:4px;border-collapse:separate}
+.heat td{text-align:center;font-size:12px;padding:8px 4px;border:0;border-radius:8px;font-weight:600;font-family:var(--num)}
+.heat td.l{text-align:left;color:var(--sub);font-weight:500;background:none}
+.heat tr:hover td{filter:brightness(.97)}
+.heat th{background:none;border:0}
+.heat .hg{background:#d1fae5;color:#047857}.heat .hn{background:#f2f4f7;color:#475467}.heat .hw{background:#fef3c7;color:#b45309}.heat .hb{background:#ffe4e8;color:#be123c}.heat .hx{background:none;color:#d0d5dd}
+.cmt{list-style:none;padding:0;margin:0}
+.cmt li{padding:11px 0;border-bottom:1px solid var(--line2);font-size:12.5px;display:flex;gap:12px;line-height:1.7;color:#475467}
+.cmt li:last-child{border-bottom:0}
+.cmt li b.w{flex-shrink:0;display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:linear-gradient(135deg,#111a3a,#2a3c8f);color:#fff;font-size:12.5px}
+
+::-webkit-scrollbar{width:10px;height:10px}::-webkit-scrollbar-thumb{background:#d0d5dd;border-radius:10px;border:3px solid transparent;background-clip:content-box}
+
+@media (max-width:1200px){.kpis{grid-template-columns:repeat(3,1fr)}.wdc{grid-template-columns:1fr 1fr}}
+@media (max-width:1100px){.form{grid-template-columns:1fr 1fr}.g2,.g3{grid-template-columns:1fr!important}.res{grid-template-columns:1fr 1fr}.steps{grid-template-columns:1fr 1fr}}
+.syncPill{font-size:11px;font-weight:700;padding:3px 10px;border-radius:999px;background:#fffaeb;color:#b45309;white-space:nowrap}
+.syncPill.ok{background:#ecfdf5;color:#047857}.syncPill.err{background:#fff1f3;color:#e11d48}
+#login{position:fixed;inset:0;z-index:300;display:grid;place-items:center;padding:20px;background:radial-gradient(700px 400px at 70% 0%,rgba(59,91,253,.35),transparent 70%),linear-gradient(180deg,#0c1326,#080d1a)}
+#login .lg{width:min(380px,100%);background:#fff;border-radius:20px;padding:30px 26px;text-align:center;box-shadow:0 30px 60px -20px rgba(0,0,0,.5)}
+#login .logo{width:48px;height:48px;border-radius:14px;display:inline-grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--accent),var(--accent2) 55%,var(--cyan))}
+#login .logo svg{width:24px;height:24px}
+#login h2{margin:12px 0 6px;font-size:19px}
+#login p{color:var(--sub);font-size:12.5px;margin:0 0 16px}
+#login input{width:100%;height:46px;font-size:16px;margin-bottom:10px}
+#login .btn{width:100%;height:46px;justify-content:center;font-size:15px}
+#login .err{color:var(--bad);margin:10px 0 0;min-height:18px}
+.menuBtn{display:none;width:40px;height:40px;border-radius:12px;border:1px solid var(--line);background:#fff;align-items:center;justify-content:center;cursor:pointer;flex:none;color:var(--text)}
+.menuBtn svg{width:20px;height:20px}
+.scrim{display:none}
+@media (max-width:1100px){.form>.grp{grid-column:1/-1!important}.corp-rows{grid-template-columns:1fr 1fr}}
+@media (max-width:720px){
+  .side{position:fixed;left:0;top:0;bottom:0;z-index:100;transform:translateX(-105%);transition:transform .25s ease;box-shadow:20px 0 40px rgba(0,0,0,.25)}
+  .app.navOpen .side{transform:none}
+  .app.navOpen .scrim{display:block;position:fixed;inset:0;z-index:90;background:rgba(10,16,32,.45)}
+  .menuBtn{display:inline-flex}
+  body::before{left:0}.wrap{padding:16px 12px 60px}.top{padding:10px 12px;gap:10px}.top .today{display:none}.top h1{font-size:18px;white-space:nowrap}.top .eyebrow{white-space:nowrap;font-size:9.5px}.steps{grid-template-columns:1fr!important}.top select{min-width:0;width:118px;padding:7px 28px 7px 12px;font-size:12.5px}
+  .kpis,.kpis.k4{grid-template-columns:1fr 1fr!important}.wdc{grid-template-columns:1fr 1fr!important}
+  .card{padding:16px 14px;border-radius:14px}
+  .form{grid-template-columns:1fr!important}.form>*{grid-column:1/-1!important}
+  .grp.car{grid-template-columns:1fr!important}.cr{border-left:0!important;padding-left:0!important}
+  .corp-rows{grid-template-columns:1fr}.ms-btn{min-width:0;width:100%}.ms-pop{width:calc(100vw - 48px)}
+  .tm-bar{gap:8px}.tm-bar>*{width:100%}.tm-bar label.f{min-width:0!important}
+  .tm.big{padding:20px 14px 16px}.tm.big .clk{font-size:56px}.tm.big .ctl .btn{height:58px;font-size:18px}
+  .tm-ses div{grid-template-columns:46px 1fr 70px 30px}
+  .row>label.f{flex:1 1 100%}
+}
+@media print{body::before,.side,.top select,.btn{display:none}.wrap{padding:0}.card,.kpi{box-shadow:none}}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+<div class="scrim" id="scrim"></div>
+<aside class="side">
+  <div class="brand"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg></span><div><b>出荷生産性ボード</b><small id="siteName">商品管理（出荷）</small></div></div>
+  <div class="navlbl">MENU</div>
+  <nav class="nav">
+    <button data-p="dash" class="on"><span class="ic">◎</span>ダッシュボード</button>
+    <button data-p="input"><span class="ic">✎</span>日次入力</button>
+    <button data-p="timer"><span class="ic"></span>出荷時間</button>
+    <button data-p="analysis"><span class="ic">▤</span>分析</button>
+    <button data-p="weekday"><span class="ic">曜</span>曜日別</button>
+    <button data-p="carrier"><span class="ic"></span>運送会社別</button>
+    <button data-p="corp"><span class="ic"></span>法人別</button>
+    <button data-p="plan"><span class="ic">☷</span>人員計画</button>
+    <button data-p="glossary"><span class="ic"></span>用語・計算式</button>
+    <button data-p="settings"><span class="ic">⚙</span>設定・データ</button>
+  </nav>
+  <div class="foot"><span class="dot" id="syncDot"></span><span id="syncTxt">このPCのブラウザに保存</span><br>Version <span id="ver"></span></div>
+</aside>
+<main>
+  <div class="top"><button class="menuBtn" id="menuBtn" title="メニュー"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="tt"><span class="eyebrow" id="eyebrow">OVERVIEW</span><h1 id="ttl">ダッシュボード</h1></div><span class="sp"></span><span class="syncPill" id="syncPill" hidden></span><span class="today" id="today"></span><select id="period" title="集計期間"></select></div>
+  <div class="wrap">
+
+  <!-- ダッシュボード -->
+  <section class="page on" id="p-dash"></section>
+
+  <!-- 日次入力 -->
+  <section class="page" id="p-input">
+    <div class="card">
+      <h2>1日分を入力 <span class="note">同じ日付があれば上書きします</span></h2>
+      <div class="form" style="grid-template-columns:160px repeat(4,1fr)">
+        <label class="f">日付<input type="date" id="fDate"></label>
+        <div class="grp" style="grid-column:span 2;grid-template-columns:1fr 1fr 1.3fr"><span class="t">出荷</span>
+          <label class="f">アイテム数（行）<input type="number" id="fItems" min="0" inputmode="numeric"></label>
+          <label class="f">個数<input type="number" id="fPcs" min="0" inputmode="numeric"></label>
+          <label class="f">売上高（円）<input type="number" id="fSales" min="0" inputmode="numeric" placeholder="例 3500000"></label></div>
+        <div class="grp in" style="grid-column:span 2"><span class="t">入荷</span>
+          <label class="f">アイテム数（行）<input type="number" id="fInItems" min="0" inputmode="numeric"></label>
+          <label class="f">数量<input type="number" id="fInQty" min="0" inputmode="numeric"></label></div>
+        <div class="grp" style="grid-column:2/span 2"><span class="t">正社員</span>
+          <label class="f">人数<input type="number" id="fFtN" min="0" step="0.5"></label>
+          <label class="f"><span class="hLbl">実働（1人平均h）</span><input type="text" id="fFtH" placeholder="例 8 / 7:30"></label></div>
+        <div class="grp" style="grid-column:span 2"><span class="t">パート</span>
+          <label class="f">人数<input type="number" id="fPtN" min="0" step="0.5"></label>
+          <label class="f"><span class="hLbl">実働（1人平均h）</span><input type="text" id="fPtH" placeholder="例 6 / 5:45"></label></div>
+        <div class="grp car" style="grid-column:2/span 4" id="fCar"></div>
+        <div class="grp corp" style="grid-column:2/span 4"><span class="t">法人別（出荷アイテム数・個数）</span>
+          <div class="ms" id="corpMs">
+            <button type="button" class="ms-btn" id="corpBtn">法人を選択</button>
+            <span class="muted" style="font-size:12px">複数選べます。前回選んだ法人が次の日にも並びます。</span>
+            <div class="ms-pop" id="corpPop">
+              <input type="search" class="ms-q" id="corpQ" placeholder="コード・名前で絞り込み">
+              <div class="ms-ops"><button type="button" class="btn sm" id="corpAll">表示中をすべて選択</button><button type="button" class="btn sm" id="corpNone">選択をすべて外す</button><span class="sp"></span><button type="button" class="btn sm pri" id="corpOk" style="margin-left:auto">決定</button></div>
+              <div class="ms-list" id="corpList"></div>
+            </div>
+          </div>
+          <div class="corp-rows" id="corpRows"></div>
+        </div>
+      </div>
+      <div class="row" style="margin-top:12px">
+        <label class="f" style="flex:1">メモ（応援・トラブル・特売など）<input type="text" id="fMemo" placeholder="例：大口出荷あり、1名応援"></label>
+        <button class="btn" id="fClear">クリア</button>
+        <button class="btn pri" id="fSave">保存する</button>
+      </div>
+      <div class="preview" id="fPrev"></div>
+    </div>
+
+    <div class="card">
+      <h2>まとめて取り込む <span class="note">Excelの範囲をコピーして貼り付け、またはExcelファイルを読み込み</span></h2>
+      <div class="row" style="margin-bottom:10px">
+        <button class="btn" id="tmplBtn">入力用Excelのひな形を保存</button>
+        <label class="btn">Excelファイルを読み込む<input type="file" id="xlsFile" accept=".xlsx,.xls,.csv" hidden></label>
+        <span class="muted">列：日付／出荷アイテム数／出荷個数／入荷アイテム数／入荷数量／正社員人数／正社員実働／パート人数／パート実働／各運送会社の件数・個数（例「佐川急便 件数」）／各法人のアイテム数・個数（例「316 ヤマダデンキ 個数」コードか名前でOK）／メモ（見出し名で自動判定・入荷・運送会社・法人の列はなくても可）</span>
+      </div>
+      <textarea id="pasteBox" rows="5" style="width:100%" placeholder="ここにExcelからコピーした表（見出し行つき）を貼り付けて「取り込む」"></textarea>
+      <div class="row" style="margin-top:8px">
+        <label class="f">実働の列の意味<select id="impMode"><option value="avg">1人あたり平均時間</option><option value="total">合計人時（全員の合計）</option></select></label>
+        <button class="btn pri" id="pasteBtn">貼り付けた表を取り込む</button>
+        <span class="muted" id="impMsg"></span>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>入力済みデータ <span class="note" id="recCount"></span></h2>
+      <div class="row" style="margin-bottom:10px"><label class="f">表示する月<select id="recMonth"></select></label></div>
+      <div class="tbl"><table id="recTbl"></table></div>
+    </div>
+  </section>
+
+  <!-- 出荷時間 -->
+  <section class="page" id="p-timer"></section>
+
+  <!-- 分析 -->
+  <section class="page" id="p-analysis"></section>
+
+  <!-- 曜日別 -->
+  <section class="page" id="p-weekday"></section>
+
+  <!-- 運送会社別 -->
+  <section class="page" id="p-carrier"></section>
+
+  <!-- 法人別 -->
+  <section class="page" id="p-corp"></section>
+
+  <!-- 人員計画 -->
+  <section class="page" id="p-plan">
+    <div class="card">
+      <h2>翌日・当日の必要人員を計算<button class="q" title="意味と計算式" onclick="showTerm('needpt')">?</button> <span class="note">物量の見込みから、何人時・パート何人必要かを出します</span></h2>
+      <div class="form" style="grid-template-columns:150px repeat(4,1fr) 1.3fr">
+        <label class="f">予定日<input type="date" id="pDate"></label>
+        <label class="f">出荷アイテム数<input type="number" id="pItems" min="0"></label>
+        <label class="f">出荷個数<input type="number" id="pPcs" min="0"></label>
+        <label class="f">入荷アイテム数<input type="number" id="pInItems" min="0"></label>
+        <label class="f">入荷数量<input type="number" id="pInQty" min="0"></label>
+        <div><button class="btn" id="pAvg" style="width:100%;justify-content:center">その曜日の平均物量を入れる</button></div>
+      </div>
+      <div class="form" style="grid-template-columns:repeat(4,1fr);margin-top:12px">
+        <label class="f">計算のもと<select id="pBase">
+          <option value="std">標準時間（物量の中身を考慮・おすすめ）</option>
+          <option value="target">目標の個数生産性</option>
+          <option value="avg">期間の平均個数生産性</option></select></label>
+        <label class="f">ゆとり（%）<input type="number" id="pBuf" min="0" step="1" value="0"></label>
+        <label class="f">出荷件数（運送会社の合計）<input type="number" id="pCnt" min="0"></label>
+      </div>
+      <div class="form" style="grid-template-columns:repeat(4,1fr);margin-top:12px">
+        <label class="f">正社員の人数<input type="number" id="pFtN" min="0" step="0.5"></label>
+        <label class="f">正社員1人の実働（h）<input type="number" id="pFtH" min="0" step="0.25"></label>
+        <label class="f">パート1人の実働（h）<input type="number" id="pPtH" min="0" step="0.25"></label>
+      </div>
+      <div id="pRes" style="margin-top:16px"></div>
+    </div>
+    <div class="card">
+      <h2>物量別 早見表 <span class="note">正社員の人数・実働は上の条件のまま</span></h2>
+      <div id="pTable"></div>
+    </div>
+    <div class="card" id="pEffect"></div>
+  </section>
+
+  <!-- 用語・計算式 -->
+  <section class="page" id="p-glossary"></section>
+
+  <!-- 設定 -->
+  <section class="page" id="p-settings">
+    <div class="card">
+      <h2>基本設定</h2>
+      <div class="form" style="grid-template-columns:repeat(4,1fr)">
+        <label class="f">拠点・部署名<input type="text" id="sSite" placeholder="例：福岡センター 出荷"></label>
+        <label class="f">実働時間の入力方法<select id="sMode"><option value="avg">人数 × 1人平均時間</option><option value="total">合計人時をそのまま入力</option></select></label>
+        <label class="f">目標 個数生産性（個/人時）<input type="number" id="sTgtP" min="0" step="0.1"></label>
+        <label class="f">目標 アイテム生産性（行/人時）<input type="number" id="sTgtI" min="0" step="0.1"></label>
+        <label class="f">目標 人時売上高（円/人時）<input type="number" id="sTgtS" min="0" step="1000"></label>
+        <label class="f">正社員の時間単価（円）<input type="number" id="sWFt" min="0" step="10"></label>
+        <label class="f">パートの時給（円）<input type="number" id="sWPt" min="0" step="10"></label>
+        <label class="f">正社員の標準実働（h）<input type="number" id="sHFt" min="0" step="0.25"></label>
+        <label class="f">パートの標準実働（h）<input type="number" id="sHPt" min="0" step="0.25"></label>
+        <label class="f" style="grid-column:span 2">運送会社（1行に1社・上から入力欄に並びます）<textarea id="sCar" rows="4"></textarea></label>
+        <label class="f" style="grid-column:span 2">法人（1行に「コード 名前」・日次入力のプルダウンに並びます）<textarea id="sCorp" rows="8"></textarea></label>
+      </div>
+      <p class="muted">法人はコードでデータを覚えています。名前を変えてもデータはそのまま、コードを消すと表示されなくなります（データは残ります）。</p>
+      <p class="muted">運送会社の名前を変えると、変える前の名前で入れた件数・個数は表示されなくなります（データは残ります。名前を戻すと再表示）。</p>
+      <p class="muted">時間単価は人件費の目安計算にだけ使います（概算で構いません。0にすると金額は出しません）。</p>
+      <button class="btn pri" id="sSave">設定を保存</button>
+    </div>
+    <div class="card">
+      <h2>データの保存・共有</h2>
+      <div class="row">
+        <button class="btn" id="expXls">Excelに書き出す（日次＋月別）</button>
+        <button class="btn" id="bkSave">バックアップを保存（JSON）</button>
+        <label class="btn">バックアップから復元<input type="file" id="bkLoad" accept=".json" hidden></label>
+      </div>
+      <p class="muted" id="dataNote">データはこのPCのこのブラウザの中だけに保存されます。別のPCで使うときや、念のための控えとして、ときどき「バックアップを保存」してください。</p><div class="row" id="cloudRow" style="display:none;margin-top:6px"><button class="btn" id="logoutBtn">この端末をログアウト</button></div>
+    </div>
+    <div class="card">
+      <h2>お試し・初期化</h2>
+      <div class="row">
+        <button class="btn" id="sample">サンプルデータ（60日分）を入れて試す</button>
+        <button class="btn danger" id="wipe">全データを削除</button>
+      </div>
+    </div>
+  </section>
+
+  </div>
+</main>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const VER='2026/12/02';
+const KEY='shukka-seisansei.v1';
+const WD=['日','月','火','水','木','金','土'];
+const $=s=>document.querySelector(s);
+const $$=s=>[...document.querySelectorAll(s)];
+
+/* ---------- 保存 ---------- */
+const CORP_DEFAULT=`105 アークランズ㈱（ビバホーム）
+111 ㈱ビックカメラ
+119 ㈱ケーズホールディングス
+138 ㈱エディオン
+183 ㈱アタックスマート
+210 ㈱ロッキー
+240 ㈱ハンズマン
+270 ルミエール
+273 ㈱トライアルカンパニー
+287 ㈱ヨドバシカメラ
+311 ㈱マキオ
+316 ㈱ヤマダデンキ
+318 ㈱きたやま
+345 ㈲中島秀記商店
+391 ㈱ニシムタ
+411 野田電機㈱
+425 パステムソリューションズ
+427 楽天㈱
+446 ㈱南九州デジタル`;
+function parseCorps(t){const seen=new Set();return String(t||'').split(/\r?\n/).map(l=>l.trim()).filter(Boolean).map(l=>{const m=l.match(/^(\d+)\s*(.+)$/);return m?{code:m[1],name:m[2].trim()}:{code:l,name:l}}).filter(c=>!seen.has(c.code)&&seen.add(c.code))}
+function defaults(){return{records:[],settings:{site:'',inputMode:'avg',targetPcs:0,targetItems:0,wageFt:2200,wagePt:1150,hoursFt:8,hoursPt:6,carriers:['久留米運送','TOLLエクスプレス','佐川急便'],corps:parseCorps(CORP_DEFAULT),lastCorps:[]},times:[],running:{}}}
+const CORPS=()=>S.settings.corps||[];
+const corpName=code=>{const c=CORPS().find(x=>x.code===code);return c?c.name:code};
+const CORP_COLORS=['#ea580c','#3b5bfd','#0e9f8a','#8b5cf6','#e11d48','#0ea5e9','#f59e0b','#10b981','#6366f1','#db2777','#64748b'];
+function corpKey(n){return String(n).normalize('NFKC').replace(/\(株\)|\(有\)|株式会社|有限会社|\(.*?\)|\s/g,'').toUpperCase()}
+function corpAliases(c){const n=String(c.name).normalize('NFKC'),k=corpKey(c.name),a=[k];[...n.matchAll(/\((.+?)\)/g)].forEach(p=>{if(!/^(株|有)$/.test(p[1]))a.push(p[1].replace(/\s/g,'').toUpperCase())});const s=k.replace(/(カンパニー|ホールディングス|ソリューションズ|商店)$/,'');if(s!==k&&s.length>=2)a.push(s);return a.filter(x=>x.length>=2)}
+function corpOfHeader(h){const s=String(h).normalize('NFKC').toUpperCase().replace(/\s/g,'').replace(/\(株\)|\(有\)|株式会社|有限会社/g,'');const m=s.match(/^(\d+)(?!\d)/);
+  if(m){const c=CORPS().find(x=>x.code===m[1]);if(c)return c.code}
+  const c=CORPS().find(x=>corpAliases(x).some(a=>s.includes(a)));return c?c.code:null}
+function corpSum(r,f){const c=r.corp||{};return Object.values(c).reduce((s,v)=>s+((v&&v[f])||0),0)}
+const CARS=()=>S.settings.carriers||[];
+const CAR_COLORS=['#3b5bfd','#0e9f8a','#f59e0b','#e11d48','#8b5cf6','#0ea5e9','#64748b'];
+function carKey(name){return String(name).normalize('NFKC').toUpperCase().replace(/株式会社|\(株\)|運送|急便|エクスプレス|EXPRESS|運輸|物流|\s/g,'')||String(name).normalize('NFKC').toUpperCase()}
+const CAR_ALIAS={TOLL:['トール'],'佐川':['SAGAWA'],'久留米':['クルメ']};
+function carOfHeader(h){const s=String(h).normalize('NFKC').toUpperCase().replace(/\s/g,'');return CARS().find(c=>{const k=carKey(c);return s.includes(k)||(CAR_ALIAS[k]||[]).some(a=>s.includes(a))})}
+function carSum(r,f){const c=r.car||{};return CARS().reduce((s,n)=>s+((c[n]&&c[n][f])||0),0)}
+function load(){try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.records)){const d=defaults();return{records:s.records,settings:Object.assign(d.settings,s.settings||{}),times:Array.isArray(s.times)?s.times:[],running:s.running||{}}}}catch(e){}return defaults()}
+let S=load();
+function save(){try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){if(!CLOUD)alert('ブラウザに保存できませんでした。バックアップを保存してください。')}if(cloudReady)cloudSchedule()}
+
+/* ---------- クラウド同期（Supabase。公開版で window.SHUKKA_CLOUD があるときだけ動く） ---------- */
+const CLOUD=(window.SHUKKA_CLOUD&&window.SHUKKA_CLOUD.url)?window.SHUKKA_CLOUD:null;
+const TBL='shukka_docs';
+let sb=null,cloudReady=false,snap=new Map(),pushT=null,pushing=Promise.resolve(),syncSt='',lastLoad=0,crT=null;
+function canon(v){return JSON.stringify(v,(k,x)=>x&&typeof x==='object'&&!Array.isArray(x)?Object.keys(x).sort().reduce((o,kk)=>(o[kk]=x[kk],o),{}):x)}
+function docMap(){const m=new Map();S.records.forEach(r=>m.set('rec\t'+r.date,r));(S.times||[]).forEach(t=>m.set('time\t'+t.id,t));Object.entries(S.running||{}).forEach(([k,v])=>m.set('run\t'+k,v));
+  const st=Object.assign({},S.settings);delete st.lastCorps;m.set('set\tmain',st);return m}
+function cloudSchedule(){clearTimeout(pushT);pushT=setTimeout(cloudPush,250)}
+function cloudPush(){pushing=pushing.then(async()=>{
+  const cur=docMap(),ups=[],dels={},prev=new Map(snap),now=new Date().toISOString();
+  cur.forEach((v,k)=>{const j=canon(v);if(snap.get(k)!==j){const[c,id]=k.split('\t');ups.push({collection:c,id,data:v,updated_at:now});snap.set(k,j)}});
+  [...snap.keys()].forEach(k=>{if(!cur.has(k)){const[c,id]=k.split('\t');(dels[c]=dels[c]||[]).push(id);snap.delete(k)}});
+  if(!ups.length&&!Object.keys(dels).length)return;
+  setSync('saving');
+  try{for(let i=0;i<ups.length;i+=500){const{error}=await sb.from(TBL).upsert(ups.slice(i,i+500));if(error)throw error}
+    for(const[c,ids]of Object.entries(dels))for(let i=0;i<ids.length;i+=200){const{error}=await sb.from(TBL).delete().eq('collection',c).in('id',ids.slice(i,i+200));if(error)throw error}
+    setSync('ok')}
+  catch(e){console.error(e);snap=prev;setSync('err');toast('クラウドに保存できませんでした。通信が戻ると自動で送り直します')}})}
+function applyDoc(c,id,data){   // data が null なら削除
+  if(c==='rec'){const i=S.records.findIndex(r=>r.date===id);if(data==null){if(i>=0)S.records.splice(i,1)}else if(i>=0)S.records[i]=data;else S.records.push(data)}
+  else if(c==='time'){const T=S.times=S.times||[],i=T.findIndex(t=>t.id===id);if(data==null){if(i>=0)T.splice(i,1)}else if(i>=0)T[i]=data;else T.push(data)}
+  else if(c==='run'){S.running=S.running||{};if(data==null)delete S.running[id];else S.running[id]=data}
+  else if(c==='set'&&data){const last=S.settings.lastCorps;S.settings=Object.assign(defaults().settings,data,{lastCorps:last||[]})}}
+async function cloudFetch(){const all=[];for(let f=0;;f+=1000){const{data,error}=await sb.from(TBL).select('collection,id,data').order('collection').order('id').range(f,f+999);if(error)throw error;all.push(...data);if(data.length<1000)break}return all}
+async function cloudLoad(first){
+  setSync('loading');
+  try{const rows=await cloudFetch(),last=S.settings.lastCorps||[];
+    S={records:[],settings:defaults().settings,times:[],running:{}};snap=new Map();
+    rows.forEach(r=>{snap.set(r.collection+'\t'+r.id,canon(r.data));applyDoc(r.collection,r.id,r.data)});S.settings.lastCorps=last;
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+    const wasReady=cloudReady;cloudReady=true;lastLoad=Date.now();if(!wasReady)cloudListen();
+    if(first||state.page!=='input')buildCarForm();refresh();if(first){fillForm(null);if(isPhone()&&state.page==='dash')go('timer')}setSync('ok')}
+  catch(e){console.error(e);const m=String(e&&(e.message||e.code)||'');
+    if(/jwt|auth|401|403|permission/i.test(m)){try{await sb.auth.signOut()}catch(x){}loginView('もう一度ログインしてください')}
+    else{setSync('err');toast('クラウドから読み込めませんでした。前回の内容を表示しています');setTimeout(()=>cloudLoad(first),20000)}}}
+function cloudListen(){
+  sb.channel('shukka-docs').on('postgres_changes',{event:'*',schema:'public',table:TBL},p=>{
+    const row=p.eventType==='DELETE'?p.old:p.new;if(!row||!row.collection)return;const k=row.collection+'\t'+row.id;
+    if(p.eventType==='DELETE'){if(!snap.has(k))return;snap.delete(k);applyDoc(row.collection,row.id,null)}
+    else{const j=canon(row.data);if(snap.get(k)===j)return;snap.set(k,j);applyDoc(row.collection,row.id,row.data)}
+    try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}
+    clearTimeout(crT);crT=setTimeout(()=>{const p=state.page;buildPeriod();if(row.collection==='set'&&p!=='input')buildCarForm();
+      if(p==='input')renderRecords();else if(p==='timer'){renderTmGrid();renderTmLog();renderTmSum()}else if(p!=='settings')render()},200)
+  }).subscribe(st=>{if(st==='SUBSCRIBED'&&syncSt!=='err')setSync('ok');else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT')setSync('err')})}
+function setSync(st){syncSt=st;const t={loading:'クラウドに接続中…',saving:'保存中…',ok:'クラウドで共有中',err:'未送信あり（通信エラー）'}[st]||'';
+  const d=$('#syncDot'),x=$('#syncTxt'),p=$('#syncPill');if(x)x.textContent=t;if(d)d.style.background=st==='err'?'#f43f5e':st==='ok'?'#34d399':'#f59e0b';
+  if(p){p.hidden=false;p.className='syncPill '+st;p.textContent=st==='ok'?'共有中':st==='err'?'未送信':st==='saving'?'保存中':'接続中'}}
+function loginView(msg){let o=$('#login');if(!o){o=document.createElement('div');o.id='login';document.body.appendChild(o)}
+  o.innerHTML=`<div class="lg"><span class="logo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l5-5 4 4 8-8"/><path d="M14 8h6v6"/></svg></span>
+    <h2>出荷生産性ボード</h2><p>共通パスワードを入れてください。<br>一度ログインすると、この端末では次回から不要です。</p>
+    <input type="password" id="lgPw" placeholder="パスワード" autocomplete="current-password"><button class="btn pri" id="lgBtn">ログイン</button><p class="err">${esc(msg||'')}</p></div>`;
+  $('#lgBtn').onclick=async()=>{const pw=$('#lgPw').value;if(!pw)return;$('#lgBtn').disabled=true;$('#lgBtn').textContent='確認中…';
+    const{error}=await sb.auth.signInWithPassword({email:CLOUD.email,password:pw});
+    if(error){loginView(/fetch|network/i.test(error.message)?'通信できません。電波を確認してください':'パスワードが違います');return}
+    o.remove();cloudLoad(true)};
+  $('#lgPw').onkeydown=e=>{if(e.key==='Enter')$('#lgBtn').click()};setTimeout(()=>$('#lgPw').focus(),50)}
+async function cloudInit(){
+  if(!window.supabase){loginView('接続部品を読み込めませんでした。通信を確認して開き直してください');$('#lgBtn').disabled=true;return}
+  sb=window.supabase.createClient(CLOUD.url,CLOUD.key,{auth:{persistSession:true,autoRefreshToken:true,storageKey:'shukka-seisansei-auth'}});
+  const{data}=await sb.auth.getSession();if(!data.session){loginView();return}
+  cloudLoad(true)}
+async function cloudLogout(){if(!confirm('この端末をログアウトします。次に開くときはパスワードが必要です。よろしいですか？'))return;await pushing;try{await sb.auth.signOut()}catch(e){}try{localStorage.removeItem(KEY)}catch(e){}location.reload()}
+if(CLOUD){setInterval(()=>{if(cloudReady&&syncSt==='err')cloudSchedule()},30000);addEventListener('online',()=>{if(cloudReady)cloudSchedule()});
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&cloudReady&&Date.now()-lastLoad>60000)pushing.then(()=>cloudLoad(false))})}
+const state={page:'dash',period:'d30',recMonth:'',tmN:{},tmQ:'',tmDate:''};
+try{const p=localStorage.getItem(KEY+'.period');if(p)state.period=p}catch(e){}
+
+/* ---------- 共通 ---------- */
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(t._t);t._t=setTimeout(()=>t.classList.remove('on'),2200)}
+function num(v){if(v==null||v==='')return 0;if(typeof v==='number')return isFinite(v)?v:0;const s=String(v).replace(/[０-９．：]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/[,，\s円個人時hH]/g,'');const n=parseFloat(s);return isFinite(n)?n:0}
+function hours(v){if(typeof v==='number')return v;const s=String(v||'').replace(/[０-９：．]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim();const m=s.match(/^(\d+)\s*[:時]\s*(\d{1,2})/);if(m)return +m[1]+ +m[2]/60;return num(s)}
+function fmt(n,d=0){return(n==null||!isFinite(n))?'-':n.toLocaleString('ja-JP',{minimumFractionDigits:d,maximumFractionDigits:d})}
+function pct(n,d=0){return(n==null||!isFinite(n))?'-':fmt(n*100,d)+'%'}
+function yen(n){return(n==null||!isFinite(n))?'-':'¥'+fmt(Math.round(n))}
+function toDS(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function fromDS(s){const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)}
+function addDays(s,n){const d=fromDS(s);d.setDate(d.getDate()+n);return toDS(d)}
+function diffDays(a,b){return Math.round((fromDS(b)-fromDS(a))/864e5)}
+function wd(s){return fromDS(s).getDay()}
+function md(s){const d=fromDS(s);return(d.getMonth()+1)+'/'+d.getDate()}
+function esc(s){return String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
+const sum=a=>a.reduce((s,v)=>s+v,0), mean=a=>a.length?sum(a)/a.length:0;
+function corr(x,y){const mx=mean(x),my=mean(y);let a=0,b=0,c=0;for(let i=0;i<x.length;i++){a+=(x[i]-mx)*(y[i]-my);b+=(x[i]-mx)**2;c+=(y[i]-my)**2}return b&&c?a/Math.sqrt(b*c):0}
+function download(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},500)}
+function parseDate(v){
+  if(v==null||v==='')return null;
+  if(v instanceof Date&&!isNaN(v))return toDS(v);
+  if(typeof v==='number'||/^\d{5}(\.\d+)?$/.test(String(v).trim())){const n=+v;if(n>20000&&n<80000){const d=new Date(Math.round((n-25569)*864e5));return toDS(new Date(d.getUTCFullYear(),d.getUTCMonth(),d.getUTCDate()))}return null}
+  const s=String(v).replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).trim();
+  let m=s.match(/(\d{4})\s*[\/\-年.]\s*(\d{1,2})\s*[\/\-月.]\s*(\d{1,2})/);
+  if(m)return toDS(new Date(+m[1],+m[2]-1,+m[3]));
+  m=s.match(/^(\d{1,2})\s*[\/月]\s*(\d{1,2})/);
+  if(m){const now=new Date();let y=now.getFullYear();if(+m[1]>now.getMonth()+2)y--;return toDS(new Date(y,+m[1]-1,+m[2]))}
+  return null}
+
+/* ---------- 計算 ---------- */
+let FIT=null;
+function calc(r){
+  const st=S.settings,ftMH=r.ftMH||0,ptMH=r.ptMH||0,mh=ftMH+ptMH;
+  const o=Object.assign({},r,{mh,heads:(r.ftN||0)+(r.ptN||0),pph:mh?r.pcs/mh:0,iph:mh?r.items/mh:0,ppi:r.items?r.pcs/r.items:0,ptRatio:mh?ptMH/mh:0,cost:ftMH*(st.wageFt||0)+ptMH*(st.wagePt||0)});
+  o.sales=r.sales||0;o.sph=mh&&o.sales?o.sales/mh:0;
+  o.inItems=r.inItems||0;o.inQty=r.inQty||0;o.cnt=carSum(r,'n');o.carPcs=carSum(r,'pcs');
+  if(FIT){o.std=stdOf(o.items,o.pcs,o.inItems,o.inQty,o.cnt);o.stdIn=FIT.d*o.inItems+FIT.e*o.inQty;o.eff=mh?o.std/mh:0}
+  return o}
+function stdOf(items,pcs,inItems=0,inQty=0,cnt=0){return FIT?FIT.a*items+FIT.b*pcs+FIT.d*inItems+FIT.e*inQty+FIT.g*cnt+FIT.c:null}
+const hasSales=()=>S.records.some(r=>r.sales>0);
+const hasCnt=()=>S.records.some(r=>carSum(r,'n')>0);
+const hasIn=()=>S.records.some(r=>(r.inItems||0)+(r.inQty||0)>0);
+function allRows(){return S.records.filter(r=>((r.ftMH||0)+(r.ptMH||0))>0).sort((a,b)=>a.date<b.date?-1:1)}
+function solve(A,b){const n=b.length,M=A.map((r,i)=>[...r,b[i]]);for(let i=0;i<n;i++){let p=i;for(let k=i+1;k<n;k++)if(Math.abs(M[k][i])>Math.abs(M[p][i]))p=k;if(Math.abs(M[p][i])<1e-12)return null;[M[i],M[p]]=[M[p],M[i]];for(let k=0;k<n;k++){if(k===i)continue;const f=M[k][i]/M[i][i];for(let j=i;j<=n;j++)M[k][j]-=f*M[i][j]}}return M.map((r,i)=>r[n]/r[i])}
+function fitStd(rows){
+  if(rows.length<8)return null;
+  const y=rows.map(r=>(r.ftMH||0)+(r.ptMH||0)),ym=mean(y),sst=sum(y.map(v=>(v-ym)**2));
+  // a=出荷行 b=出荷個 d=入荷行 e=入荷数量 c=固定
+  const FN={a:r=>r.items||0,b:r=>r.pcs||0,d:r=>r.inItems||0,e:r=>r.inQty||0,g:r=>carSum(r,'n'),c:()=>1};const cands=[],n=rows.length;
+  const tryFit=(keys)=>{const k=keys.length;if(n<k+4)return;const fs=keys.map(kk=>FN[kk]);const X=rows.map(r=>fs.map(f=>f(r)));
+    const A=Array.from({length:k},(_,i)=>Array.from({length:k},(_,j)=>sum(X.map(x=>x[i]*x[j]))));const bb=Array.from({length:k},(_,i)=>sum(X.map((x,m)=>x[i]*y[m])));
+    const beta=solve(A,bb);if(!beta||beta.some(v=>!isFinite(v)||v<0))return;
+    const pred=X.map(x=>x.reduce((s,v,i)=>s+v*beta[i],0)),sse=sum(y.map((v,i)=>(v-pred[i])**2));
+    const r2=sst?1-sse/sst:0,adj=1-(1-r2)*(n-1)/Math.max(1,n-k);
+    const o={a:0,b:0,c:0,d:0,e:0,g:0,r2,adj,keys:keys.join('')};keys.forEach((kk,i)=>o[kk]=beta[i]);cands.push(o)};
+  const vars=['a','b','d','e','g'];
+  for(let m=1;m<32;m++){const ks=vars.filter((_,i)=>m&(1<<i));tryFit([...ks,'c']);tryFit(ks)}
+  if(!cands.length)return null;cands.sort((p,q)=>q.adj-p.adj);
+  const f=cands[0];
+  // 標準人時の合計＝実績人時の合計 になるよう微調整（平均的な日＝100%）
+  const tot=sum(rows.map(r=>f.a*(r.items||0)+f.b*(r.pcs||0)+f.d*(r.inItems||0)+f.e*(r.inQty||0)+f.g*carSum(r,'n')+f.c));const k=sum(y)/tot;
+  if(isFinite(k)&&k>0){['a','b','c','d','e','g'].forEach(x=>f[x]*=k)}
+  f.n=n;return f}
+function agg(rows){
+  const g=k=>sum(rows.map(r=>r[k]||0));
+  const o={days:rows.length,items:g('items'),pcs:g('pcs'),mh:g('mh'),ftMH:g('ftMH'),ptMH:g('ptMH'),heads:g('heads'),cost:g('cost')};
+  o.pph=o.mh?o.pcs/o.mh:null;o.iph=o.mh?o.items/o.mh:null;o.ppi=o.items?o.pcs/o.items:null;o.ptRatio=o.mh?o.ptMH/o.mh:null;
+  o.cpp=o.pcs&&o.cost?o.cost/o.pcs:null;o.avgMh=o.days?o.mh/o.days:null;o.avgHeads=o.days?o.heads/o.days:null;
+  o.avgPcs=o.days?o.pcs/o.days:null;o.avgItems=o.days?o.items/o.days:null;
+  o.inItems=g('inItems');o.inQty=g('inQty');o.avgInItems=o.days?o.inItems/o.days:null;o.avgInQty=o.days?o.inQty/o.days:null;
+  o.cnt=g('cnt');o.carPcs=g('carPcs');o.avgCnt=o.days?o.cnt/o.days:null;
+  // 売上高：入力がある日だけで計算（入力漏れの日で下がらないように）
+  const sr=rows.filter(r=>r.sales>0),smh=sum(sr.map(r=>r.mh)),scost=sum(sr.map(r=>r.cost));
+  o.sales=sum(sr.map(r=>r.sales));o.salesDays=sr.length;o.sph=smh&&o.sales?o.sales/smh:null;o.avgSales=sr.length?o.sales/sr.length:null;o.laborRatio=o.sales&&scost?scost/o.sales:null;
+  if(FIT&&rows.length)o.stdIn=g('stdIn');
+  if(FIT&&rows.length){o.std=g('std');o.eff=o.mh?o.std/o.mh:null}
+  return o}
+
+/* ---------- 期間 ---------- */
+function data(){FIT=fitStd(allRows());return allRows().map(calc)}
+function months(rows){return[...new Set(rows.map(r=>r.date.slice(0,7)))].sort().reverse()}
+function buildPeriod(){
+  const rows=allRows(),sel=$('#period');const ms=months(rows);
+  let h='<option value="d30">直近30日</option><option value="d90">直近90日</option><option value="all">全期間</option>';
+  h+=ms.map(m=>`<option value="${m}">${+m.slice(0,4)}年${+m.slice(5)}月</option>`).join('');
+  sel.innerHTML=h;if(![...sel.options].some(o=>o.value===state.period))state.period='d30';sel.value=state.period}
+function getRange(rows){
+  if(!rows.length)return null;const first=rows[0].date,last=rows[rows.length-1].date,p=state.period;
+  if(p==='all')return{from:first,to:last,label:'全期間',all:true};
+  if(p==='d30'||p==='d90'){const n=p==='d30'?30:90;return{from:addDays(last,-(n-1)),to:last,label:`直近${n}日`}}
+  const[y,m]=p.split('-').map(Number);return{from:p+'-01',to:toDS(new Date(y,m,0)),label:`${y}年${m}月`,month:p}}
+function prevRange(rg){
+  if(rg.all)return null;
+  if(rg.month){const[y,m]=rg.month.split('-').map(Number);const d=new Date(y,m-2,1);return{from:toDS(d),to:toDS(new Date(y,m-1,0)),label:'前月'}}
+  const len=diffDays(rg.from,rg.to)+1;return{from:addDays(rg.from,-len),to:addDays(rg.from,-1),label:'前の'+len+'日'}}
+const inR=(rows,rg)=>rg?rows.filter(r=>r.date>=rg.from&&r.date<=rg.to):[];
+
+/* ---------- チャート ---------- */
+const charts={};
+function mk(id,cfg){if(charts[id])charts[id].destroy();const el=document.getElementById(id);if(!el)return;if(!window.Chart){el.parentNode.innerHTML='<p class="muted">グラフを表示するにはインターネット接続が必要です。</p>';return}charts[id]=new Chart(el,cfg)}
+if(window.Chart){const d=Chart.defaults;d.font.family='"Noto Sans JP",sans-serif';d.font.size=11.5;d.color='#667085';
+  d.plugins.legend.labels.usePointStyle=true;d.plugins.legend.labels.pointStyle='circle';d.plugins.legend.labels.boxWidth=7;d.plugins.legend.labels.boxHeight=7;d.plugins.legend.labels.padding=16;d.plugins.legend.align='end';
+  d.plugins.tooltip.backgroundColor='#0a1020';d.plugins.tooltip.padding=10;d.plugins.tooltip.cornerRadius=10;d.plugins.tooltip.titleFont={weight:'600'};d.plugins.tooltip.boxPadding=4;
+  d.scale.grid.color='#eef1f6';d.scale.border.display=false;d.elements.bar.borderRadius=6;d.elements.line.borderWidth=2.5;d.elements.point.hoverRadius=6}
+const C={navy:'#111a3a',blue:'#3b5bfd',sky:'#a5b4fc',grey:'#dbe2ff',orange:'#f59e0b',green:'#10b981',red:'#f43f5e'};
+const ICON={timer:'<circle cx="12" cy="14" r="8"/><path d="M12 10v4l2.5 2.5M9 2h6M12 2v4M19 5l1.5 1.5"/>',corp:'<path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v16"/><path d="M16 9h3a2 2 0 0 1 2 2v10"/><path d="M9 7h3M9 11h3M9 15h3"/>',glossary:'<path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/><path d="M9 7h7M9 11h5"/>',carrier:'<path d="M1 3h14v13H1z"/><path d="M15 8h4l3 3v5h-7z"/><circle cx="5.5" cy="18.5" r="2"/><circle cx="18.5" cy="18.5" r="2"/>',dash:'<path d="M3 13h8V3H3zM13 21h8V11h-8zM3 21h8v-6H3zM13 3v6h8V3z"/>',input:'<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',analysis:'<path d="M3 3v18h18"/><path d="M7 15l4-4 3 3 5-6"/>',weekday:'<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M8 14h.01M12 14h.01M16 14h.01M8 18h.01M12 18h.01"/>',plan:'<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/>',settings:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'};
+const EYEBROW={dash:'OVERVIEW',input:'DAILY RECORDS',timer:'SHIPPING TIME',analysis:'ANALYTICS',weekday:'BY WEEKDAY',carrier:'BY CARRIER',corp:'BY CUSTOMER',glossary:'GLOSSARY',plan:'STAFFING PLAN',settings:'SETTINGS'};
+
+/* ---------- 改善ヒント ---------- */
+function hints(rows,rg,A){
+  const H=[],st=S.settings,all=data();
+  if(rows.length<5){H.push({c:'',i:'ℹ',t:'データがまだ少なめです',p:'10日分以上たまると、曜日のくせや「物量に対して人が多すぎた日」が見えてきます。'});return H}
+  // 目標
+  if(st.targetPcs>0&&A.pph){const gap=A.pph/st.targetPcs-1;const need=A.pcs/st.targetPcs;const save=A.mh-need;
+    if(gap<0)H.push({c:'bad',i:'▼',t:`目標 ${fmt(st.targetPcs,1)}個/人時 に対して ${pct(-gap)} 不足`,p:`この期間の物量を目標ペースでこなせば、必要な人時は ${fmt(need,0)}人時（実績 ${fmt(A.mh,0)}人時）。差の ${fmt(save,0)}人時${A.ptRatio!=null&&st.wagePt?`（パート換算 約${yen(save*st.wagePt)}）`:''} が改善余地です。`});
+    else H.push({c:'good',i:'▲',t:`目標 ${fmt(st.targetPcs,1)}個/人時 を ${pct(gap)} 上回っています`,p:'良い状態です。品質（誤出荷）や残業とのバランスも合わせて確認しましょう。'})}
+  // 物量と人員の連動
+  if(rows.length>=8){const x=FIT?rows.map(r=>r.std):rows.map(r=>r.pcs),y=rows.map(r=>r.mh);const r=corr(x,y);
+    if(r<0.5)H.push({c:'bad',i:'⇄',t:`物量の増減に人員が合っていません（連動度 ${fmt(r,2)}）`,p:'物量が少ない日も多い日と同じくらい人時を使っています。前日に翌日の物量見込みを確認し、「人員計画」の早見表でパートの人数・時間を調整すると、最も効果が出やすいポイントです。'});
+    else if(r<0.75)H.push({c:'warn',i:'⇄',t:`物量と人員の連動はまずまず（連動度 ${fmt(r,2)}）`,p:'物量が少ない日の人時がやや多めです。少ない日に早上がり・他部署応援などの運用ルールを決めると、さらに上げられます。'});
+    else H.push({c:'good',i:'⇄',t:`物量に合わせて人員を調整できています（連動度 ${fmt(r,2)}）`,p:'このまま、物量見込みの精度を上げていくのが次のステップです。'})}
+  // 効率の低い日
+  if(FIT){const low=rows.filter(r=>r.eff<0.9);if(low.length){const ex=sum(low.map(r=>r.mh-r.std));
+    H.push({c:low.length/rows.length>0.25?'bad':'warn',i:'!',t:`いつもより遅かった日が ${low.length}日（効率90%未満）`,p:`物量の中身を考慮した標準より合計 ${fmt(ex,1)}人時 多くかかっています${st.wagePt?`（約${yen(ex*st.wagePt)}）`:''}。下の「遅かった日」の表でメモ（トラブル・応援・入荷遅れなど）と照らし合わせ、原因を分類してみてください。`})}}
+  // 曜日
+  const key=FIT?'eff':'pph';const by={};rows.forEach(r=>{const w=wd(r.date);(by[w]=by[w]||[]).push(r)});
+  const wl=Object.entries(by).filter(([,v])=>v.length>=2).map(([w,v])=>{const a=agg(v);return{w:+w,v:FIT?a.eff:a.pph,n:v.length}});
+  if(wl.length>=3){const base=FIT?A.eff:A.pph;wl.sort((a,b)=>a.v-b.v);const lo=wl[0],hi=wl[wl.length-1];
+    if(lo.v<base*0.95)H.push({c:'warn',i:'曜',t:`${WD[lo.w]}曜日の生産性が低め（平均比 ${pct(lo.v/base-1)}）`,p:`いちばん良い${WD[hi.w]}曜日との差は ${pct(hi.v/lo.v-1)}。${WD[lo.w]}曜日の人員配置・入荷との重なり・作業の順番を見直す候補です。`})}
+  // 人時売上高
+  if(A.sph){if(st.targetSales>0){const g=A.sph/st.targetSales-1;H.push({c:g<0?'bad':'good',i:'¥',t:`人時売上高 ${yen(A.sph)}（目標 ${yen(st.targetSales)} に対して ${g>=0?'+':''}${pct(g)}）`,p:g<0?`目標に届くには、同じ売上なら人時を約${pct(-g/(1+g))}減らすか、同じ人時で売上を ${pct(-g)} 増やす必要があります。物量の少ない日の人員を絞るのがいちばん近道です。`:'目標を達成しています。人件費率と、誤出荷などの品質面も合わせて確認しましょう。'})}
+    const sr=rows.filter(r=>r.sph>0);if(sr.length>=6){const s=[...sr].sort((p,q)=>p.sph-q.sph),q=Math.max(1,Math.floor(s.length/4));const lo=agg(s.slice(0,q)),hi=agg(s.slice(-q));
+      H.push({c:'',i:'¥',t:`人時売上高の差：下位${q}日 ${yen(lo.sph)} ／ 上位${q}日 ${yen(hi.sph)}`,p:`低い日は1日平均の売上 ${fmt(lo.avgSales/10000,1)}万円に対して ${fmt(lo.avgMh,1)}人時、高い日は ${fmt(hi.avgSales/10000,1)}万円に対して ${fmt(hi.avgMh,1)}人時。売上（物量）の少ない日に人時が下がりきっていないかを確認しましょう。`})}}
+  // 入荷の負荷
+  if(FIT&&(FIT.d>0||FIT.e>0)&&A.std){const sh=A.stdIn/A.std;const hv=[...rows].sort((p,q)=>q.stdIn-p.stdIn).slice(0,Math.max(1,Math.round(rows.length/5)));
+    const hvA=agg(hv),ltA=agg(rows.filter(r=>!hv.includes(r)));
+    H.push({c:sh>0.25?'warn':'',i:'入',t:`人時のうち約${pct(sh)}は入荷作業`,p:`入荷の多い日（上位${hv.length}日）は出荷の個/人時が ${fmt(hvA.pph,1)}（それ以外の日 ${fmt(ltA.pph,1)}）。入荷が集中する曜日は、出荷と入荷の担当を分ける・入荷の時間帯を出荷のピークからずらすと全体の流れが良くなります。`})}
+  // 固定時間
+  if(FIT&&FIT.c>0&&A.avgMh){const sh=FIT.c/A.avgMh;if(sh>0.25)H.push({c:'warn',i:'⏱',t:`物量に関係なくかかる時間が1日 約${fmt(FIT.c,1)}人時（${pct(sh)}）`,p:'朝礼・段取り・片付け・待ち時間など「物量ゼロでも発生する時間」が大きめです。始業・終業前後の作業や、入荷待ち・指示待ちの時間を見直すと効果があります。'})}
+  // パート比率
+  if(FIT&&rows.length>=10){const s=[...rows].sort((a,b)=>a.ptRatio-b.ptRatio),h=Math.floor(s.length/2);const lo=agg(s.slice(0,h)),hi=agg(s.slice(-h));const d=hi.eff/lo.eff-1;
+    if(Math.abs(d)>0.05&&isFinite(d))H.push({c:'',i:'人',t:`パートの比率が${d>0?'高い':'低い'}日のほうが効率が ${pct(Math.abs(d))} 良い`,p:d>0?'パート中心の体制でも生産性が落ちていません。正社員は管理・段取り・例外対応に回す配置も検討できます。':'パート比率が高い日に効率が落ちています。作業の標準化（手順書・ロケーション表示）やパートさんの教育・配置を確認しましょう。'})}
+  // トレンド
+  if(rows.length>=14){const a=agg(rows.slice(-7)),b=agg(rows.slice(-14,-7));const v=FIT?(a.eff/b.eff-1):(a.pph/b.pph-1);
+    if(Math.abs(v)>0.03&&isFinite(v))H.push({c:v>0?'good':'warn',i:v>0?'↗':'↘',t:`直近7日は、その前の7日より ${v>0?'+':''}${pct(v)}`,p:v>0?'改善傾向です。何を変えたかメモに残しておくと、他の日・他拠点にも展開できます。':'悪化傾向です。物量の中身（1アイテムあたり個数）や人の入れ替わりなどに変化がないか確認しましょう。'})}
+  return H}
+
+/* ---------- ダッシュボード ---------- */
+function deltaHtml(cur,prev,better='up',pc=true){if(cur==null||prev==null||!prev)return'<span class="muted">前期間比 -</span>';const d=cur/prev-1;const good=better==='up'?d>=0:d<=0;return`<span class="${good?'up':'down'}">${d>=0?'▲':'▼'} ${pct(Math.abs(d),1)}</span> <span class="muted">前期間比</span>`}
+/* ダッシュボード：出荷時間（法人別） */
+function dashTimeHtml(){
+  const R=RUN(),ks=Object.keys(R);if(!TIMES().length&&!ks.length)return'';
+  const rg=tmRange(),X=shipTimeStats(rg),today=toDS(new Date()),tt=TIMES().filter(t=>t.date===today);
+  const byT={};tt.forEach(t=>byT[t.code]=(byT[t.code]||0)+tsec(t));const topT=Object.entries(byT).sort((a,b)=>b[1]-a[1]).slice(0,5);
+  const tot=sum(X.map(x=>x.sec)),totMh=sum(X.map(x=>x.mh)),pp=X.filter(x=>x.pph&&x.mhP>=1).sort((a,b)=>a.pph-b.pph);
+  return`<div class="grid g2" style="grid-template-columns:1fr 1.6fr">
+    <div class="card"><h2>出荷時間 いま・今日${Q('shiptime')} <span class="note">${md(today)}（${WD[new Date().getDay()]}）</span></h2>
+      ${ks.length?`<div class="runlist">${ks.map(k=>`<div class="ri"><i class="livedot"></i><b>${esc(corpName(k))}</b><span class="muted">${hmOf(R[k].start)}〜・${R[k].n}人</span><b class="t" data-run="${R[k].start}">${durFmt((Date.now()-R[k].start)/1000)}</b></div>`).join('')}</div>`:'<p class="muted" style="margin:0 0 6px">いま計測中の法人はありません。</p>'}
+      <div style="margin-top:14px;font-size:12.5px;color:var(--sub)">今日の計測 <b style="font-size:20px;color:var(--text);font-family:var(--num)">${durJ(sum(tt.map(tsec)))}</b>　${new Set(tt.map(t=>t.code)).size}社・${tt.length}回</div>
+      ${topT.length?`<table style="margin-top:8px">${topT.map(([k,s])=>`<tr><td class="l">${esc(corpName(k))}</td><td><b>${durJ(s)}</b></td></tr>`).join('')}</table>`:''}
+      <button class="btn pri" style="margin-top:14px" onclick="go('timer')">出荷時間の計測画面へ</button></div>
+    <div class="card"><h2>法人別 出荷時間 <span class="note">${rg.label}・合計 ${durJ(tot)}（${fmt(totMh,1)}人時）</span></h2>
+      ${X.length?`<div class="chartbox" style="height:${Math.max(200,Math.min(X.length,12)*24+40)}px"><canvas id="cShipT"></canvas></div>
+      ${pp.length>=2?`<p class="muted" style="margin-top:10px">1人時あたりの出荷個数は <b>${esc(pp[pp.length-1].n)}</b> が ${fmt(pp[pp.length-1].pph,1)}個でいちばん多く、<b>${esc(pp[0].n)}</b> は ${fmt(pp[0].pph,1)}個と手間がかかっています。詳しくは「出荷時間」「法人別」画面へ。</p>`:''}`:'<p class="muted">この期間の計測はありません。</p>'}</div>
+  </div>`}
+function dashTimeChart(){const X=shipTimeStats(tmRange()).slice(0,12);if(!X.length)return;
+  mk('cShipT',{type:'bar',data:{labels:X.map(x=>x.n),datasets:[{label:'合計時間(h)',data:X.map(x=>+(x.sec/3600).toFixed(2)),backgroundColor:'#10b981',borderRadius:5,barThickness:14,xAxisID:'x'},{label:'個/人時（計測）',data:X.map(x=>x.pph?+x.pph.toFixed(1):null),backgroundColor:'#c7d2fe',borderRadius:5,barThickness:14,xAxisID:'x2'}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>c.datasetIndex===0?`合計 ${durJ(X[c.dataIndex].sec)}（1日平均 ${durJ(X[c.dataIndex].avgSec)}）`:`個/人時 ${fmt(c.raw,1)}`}}},scales:{x:{position:'bottom',title:{display:true,text:'合計時間（h）'}},x2:{position:'top',grid:{display:false},title:{display:true,text:'個/人時'}},y:{grid:{display:false},ticks:{autoSkip:false}}}}})}
+function renderDash(){
+  const el=$('#p-dash'),rows=data();
+  if(!rows.length){el.innerHTML=`<div class="card empty"><h3>まずは日々の実績を入れてみましょう</h3><p>使うのは今わかっている「出荷数量（アイテム数・個数）」「人数（正社員・パート）」「実働時間」だけです。</p>
+    <div class="steps"><div><b>STEP 1</b>「設定・データ」で目標値や時給の目安を入れる（あとでもOK）</div><div><b>STEP 2</b>「日次入力」で毎日入力、またはExcelから過去分をまとめて取り込み</div><div><b>STEP 3</b> ダッシュボードで生産性・遅かった日・改善ヒントを確認</div><div><b>STEP 4</b>「人員計画」で翌日の物量から必要なパート人数を決める</div></div>
+    <button class="btn" onclick="go('input')">日次入力へ</button> ${CLOUD?`<button class="btn pri" onclick="go('timer')">出荷時間を計る</button>`:`<button class="btn pri" onclick="loadSample()">サンプルデータで試す</button>`}</div>`+dashTimeHtml();dashTimeChart();return}
+  const rg=getRange(rows),cur=inR(rows,rg),A=agg(cur),pr=prevRange(rg),P=pr?agg(inR(rows,pr)):null,st=S.settings;
+  const tg=st.targetPcs>0?`<span class="${A.pph>=st.targetPcs?'up':'down'}">目標 ${fmt(st.targetPcs,1)}</span> `:'';
+  el.innerHTML=`
+  <div class="kpis k4">
+    <div class="kpi main"><div class="l">個数生産性${Q('pph')}</div><div class="v">${fmt(A.pph,1)}<small>個/人時</small></div><div class="d">${tg}${deltaHtml(A.pph,P&&P.pph)}</div></div>
+    <div class="kpi main sales"><div class="l">人時売上高${Q('sph')}</div>${A.sph?`<div class="v">${yen(A.sph)}<small>/人時</small></div><div class="d">${st.targetSales>0?`<span class="${A.sph>=st.targetSales?'up':'down'}">目標 ${yen(st.targetSales)}</span> `:''}${deltaHtml(A.sph,P&&P.sph)}</div>`:`<div class="v">-</div><div class="d muted">日次入力で売上高を入れると表示</div>`}</div>
+    <div class="kpi"><div class="l">アイテム生産性${Q('iph')}</div><div class="v">${fmt(A.iph,1)}<small>行/人時</small></div><div class="d">${deltaHtml(A.iph,P&&P.iph)}</div></div>
+    <div class="kpi"><div class="l">物量補正の効率${Q('eff')}</div><div class="v">${FIT?pct(A.eff):'-'}</div><div class="d">${FIT?deltaHtml(A.eff,P&&P.eff):'<span class="muted">8日分以上で表示</span>'}</div></div>
+    <div class="kpi"><div class="l">1日平均の物量${Q('ppi')}</div><div class="v">${fmt(A.avgPcs)}<small>個</small></div><div class="d muted">${fmt(A.avgItems)}行／1行 ${fmt(A.ppi,1)}個${A.inQty?`<br>入荷 ${fmt(A.avgInItems)}行・${fmt(A.avgInQty)}`:''}</div></div>
+    <div class="kpi"><div class="l">1日平均の人時${Q('mh')}</div><div class="v">${fmt(A.avgMh,1)}<small>人時</small></div><div class="d muted">平均 ${fmt(A.avgHeads,1)}人／パート比率 ${pct(A.ptRatio)}</div></div>
+    <div class="kpi"><div class="l">1日平均の売上高${Q('sppc')}</div><div class="v">${A.avgSales?fmt(A.avgSales/10000,1):'-'}<small>万円</small></div><div class="d muted">${A.avgSales?`1個あたり ${yen(A.sales/sum(cur.filter(r=>r.sales>0).map(r=>r.pcs)))}${A.salesDays<A.days?`／入力 ${A.salesDays}/${A.days}日`:''}`:'売上高の入力がありません'}</div></div>
+    <div class="kpi"><div class="l">1個あたり人件費${Q('cpp')}</div><div class="v">${A.cpp?fmt(A.cpp,1):'-'}<small>円</small></div><div class="d">${A.cpp?deltaHtml(A.cpp,P&&P.cpp,'down'):'<span class="muted">設定で時給を入れると表示</span>'}${A.laborRatio?`<br><span class="muted">売上高人件費率 ${pct(A.laborRatio,2)}</span>`:''}</div></div>
+  </div>
+  ${dashTimeHtml()}
+  ${hasSales()?`<div class="grid g2" style="grid-template-columns:1.6fr 1fr">
+    <div class="card"><h2>人時売上高の推移${Q('sph')} <span class="note">売上高 ÷ 総人時</span></h2><div class="chartbox"><canvas id="cSph"></canvas></div></div>
+    <div class="card"><h2>曜日別 人時売上高</h2><div class="chartbox"><canvas id="cSphWd"></canvas></div></div>
+  </div>`:''}
+  <div class="grid g2" style="grid-template-columns:1.6fr 1fr">
+    <div class="card"><h2>日別の推移 <span class="note">${rg.label}（${md(rg.from)}〜${md(rg.to)}・${A.days}日）</span></h2><div class="chartbox"><canvas id="cTrend"></canvas></div></div>
+    <div class="card"><h2>曜日別 <span class="note">${FIT?'物量補正の効率':'個数生産性'}</span></h2><div class="chartbox"><canvas id="cWd"></canvas></div></div>
+  </div>
+  <div class="grid g2">
+    <div class="card"><h2>改善ヒント <span class="note">データから自動で出しています</span></h2>${hints(cur,rg,A).map(h=>`<div class="hint ${h.c}"><span class="ico">${h.i}</span><div><b>${h.t}</b><p>${h.p}</p></div></div>`).join('')}</div>
+    <div class="card"><h2>遅かった日 ワースト5${Q('slow')} <span class="note">${FIT?'物量の中身を考慮した標準時間との比較':'個数生産性の低い順'}</span></h2>${worst(cur)}
+      <div class="explain"><b>物量補正の効率とは？</b><a href="#" onclick="showTerm('eff');return false" style="color:var(--accent);margin-left:6px">計算式を見る →</a> 「アイテム数が多い日」「個数が多い日」は時間がかかって当然なので、過去データから<b>1行・1個あたりの標準時間</b>を割り出し、その日の物量なら何人時が妥当だったか（標準人時）と実績を比べた値です。<b>100%＝いつもどおりのペース</b>、90%なら1割余分にかかった日です。</div></div>
+  </div>`;
+  dashTimeChart();
+  const lab=cur.map(r=>md(r.date)+'('+WD[wd(r.date)]+')');
+  const ds=[{type:'bar',label:'個数',data:cur.map(r=>r.pcs),backgroundColor:C.grey,yAxisID:'y1',order:3},
+    {type:'line',label:'個/人時',data:cur.map(r=>+r.pph.toFixed(2)),borderColor:C.blue,backgroundColor:C.blue,tension:.25,pointRadius:2.5,yAxisID:'y',order:1}];
+  if(st.targetPcs>0)ds.push({type:'line',label:'目標',data:cur.map(()=>st.targetPcs),borderColor:C.orange,borderDash:[6,4],pointRadius:0,yAxisID:'y',order:2});
+  mk('cTrend',{data:{labels:lab,datasets:ds},options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{y:{position:'left',title:{display:true,text:'個/人時'},beginAtZero:false},y1:{position:'right',grid:{display:false},title:{display:true,text:'個数'},beginAtZero:true},x:{ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:12}}}}});
+  const w=[1,2,3,4,5,6,0].map(d=>{const v=cur.filter(r=>wd(r.date)===d);const a=agg(v);return{d,n:v.length,v:v.length?(FIT?a.eff*100:a.pph):null}}).filter(x=>x.n);
+  const base=FIT?A.eff*100:A.pph;
+  mk('cWd',{type:'bar',data:{labels:w.map(x=>WD[x.d]+'（'+x.n+'日）'),datasets:[{label:FIT?'効率(%)':'個/人時',data:w.map(x=>+x.v.toFixed(1)),backgroundColor:w.map(x=>x.v<base*0.97?C.orange:C.blue),borderRadius:6}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:false,min:Math.max(0,Math.floor(Math.min(...w.map(x=>x.v))*0.85/5)*5)},x:{grid:{display:false}}}}});
+  if(hasSales()){
+    const sd=[{type:'bar',label:'売上高（万円）',data:cur.map(r=>r.sales?+(r.sales/10000).toFixed(1):null),backgroundColor:'#e9e3ff',yAxisID:'y1',order:3},
+      {type:'line',label:'人時売上高（円）',data:cur.map(r=>r.sph?Math.round(r.sph):null),borderColor:'#7c3aed',backgroundColor:'#7c3aed',tension:.25,pointRadius:2.5,spanGaps:true,yAxisID:'y',order:1}];
+    if(st.targetSales>0)sd.push({type:'line',label:'目標',data:cur.map(()=>st.targetSales),borderColor:C.orange,borderDash:[6,4],pointRadius:0,yAxisID:'y',order:2});
+    mk('cSph',{data:{labels:lab,datasets:sd},options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{tooltip:{callbacks:{label:c=>c.dataset.yAxisID==='y'?`${c.dataset.label}: ${yen(c.raw)}`:`${c.dataset.label}: ${fmt(c.raw,1)}`}}},
+      scales:{y:{position:'left',title:{display:true,text:'円/人時'},ticks:{callback:v=>fmt(v)}},y1:{position:'right',grid:{display:false},title:{display:true,text:'売上高（万円）'},beginAtZero:true},x:{ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:12}}}}});
+    const ws=[1,2,3,4,5,6,0].map(d=>{const a=agg(cur.filter(r=>wd(r.date)===d));return{d,n:a.salesDays,v:a.sph}}).filter(x=>x.n&&x.v);
+    if(ws.length)mk('cSphWd',{type:'bar',data:{labels:ws.map(x=>WD[x.d]+'（'+x.n+'日）'),datasets:[{label:'人時売上高',data:ws.map(x=>Math.round(x.v)),backgroundColor:ws.map(x=>x.v<A.sph*0.95?C.orange:'#7c3aed'),borderRadius:6}]},
+      options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>yen(c.raw)}}},scales:{y:{beginAtZero:false,min:Math.max(0,Math.floor(Math.min(...ws.map(x=>x.v))*0.85/1000)*1000),ticks:{callback:v=>fmt(v)}},x:{grid:{display:false}}}}})}
+}
+function worst(rows){
+  const k=FIT?'eff':'pph';const w=[...rows].sort((a,b)=>a[k]-b[k]).slice(0,5);
+  return`<div class="tbl" style="max-height:none"><table><tr><th class="l">日付</th><th>個数</th><th>行</th>${hasIn()?'<th>入荷数</th>':''}<th>人時</th><th>個/人時</th>${FIT?'<th>標準</th><th>効率</th>':''}<th class="l">メモ</th></tr>
+  ${w.map(r=>`<tr><td class="l">${md(r.date)}(${WD[wd(r.date)]})</td><td>${fmt(r.pcs)}</td><td>${fmt(r.items)}</td>${hasIn()?`<td>${fmt(r.inQty)}</td>`:''}<td>${fmt(r.mh,1)}</td><td>${fmt(r.pph,1)}</td>${FIT?`<td>${fmt(r.std,1)}</td><td>${effPill(r.eff)}</td>`:''}<td class="l">${esc(r.memo)||'<span class="muted">（メモなし）</span>'}</td></tr>`).join('')}</table></div>`}
+function effPill(e){if(e==null||!isFinite(e))return'-';const c=e>=1.05?'g':e<0.9?'b':e<0.97?'w':'n';return`<span class="pill ${c}">${pct(e)}</span>`}
+
+/* ---------- 分析 ---------- */
+function renderAnalysis(){
+  const el=$('#p-analysis'),rows=data();
+  if(!rows.length){el.innerHTML='<div class="card empty"><h3>データがまだありません</h3><p>「日次入力」から入力してください。</p></div>';return}
+  const rg=getRange(rows),cur=inR(rows,rg),A=agg(cur);
+  const f=FIT;
+  const sec=v=>fmt(v*3600,1);const inUsed=f&&(f.d>0||f.e>0);
+  const formula=f?['a','b','g','d','e'].filter(k=>f[k]>0).map(k=>`${{a:'出荷アイテム数',b:'出荷個数',g:'出荷件数',d:'入荷アイテム数',e:'入荷数量'}[k]} × ${sec(f[k])}秒`).concat(f.c>0?[`${fmt(f.c,1)}人時`]:[]).join(' ＋ '):'';
+  const inShare=f&&A.std?A.stdIn/A.std:0;
+  const stdCard=f?`<div class="res" style="grid-template-columns:repeat(${4+(hasIn()?2:0)+(hasCnt()?1:0)},1fr)">
+      <div class="hl"><div class="l">出荷 1アイテム（行）あたり</div><div class="v">${sec(f.a)}<small>秒</small></div></div>
+      <div class="hl"><div class="l">出荷 1個あたり</div><div class="v">${sec(f.b)}<small>秒</small></div></div>
+      ${hasCnt()?`<div class="hl" style="background:linear-gradient(135deg,#3b1d7a,#7c3aed)"><div class="l">出荷 1件あたり</div><div class="v">${sec(f.g)}<small>秒</small></div></div>`:''}
+      ${hasIn()?`<div class="hl" style="background:linear-gradient(135deg,#0b4f4a,#0e9f8a)"><div class="l">入荷 1アイテム（行）あたり</div><div class="v">${sec(f.d)}<small>秒</small></div></div>
+      <div class="hl" style="background:linear-gradient(135deg,#0b4f4a,#0e9f8a)"><div class="l">入荷 1数量あたり</div><div class="v">${sec(f.e)}<small>秒</small></div></div>`:''}
+      <div><div class="l">物量に関係ない時間（1日）</div><div class="v">${fmt(f.c,1)}<small>人時</small></div></div>
+      <div><div class="l">当てはまりの良さ</div><div class="v">${fmt(f.r2*100,0)}<small>点 / 100</small></div></div></div>
+      <div class="explain">全期間 ${f.n}日分の実績から、<b>標準人時 ＝ ${formula}</b> と推定しました（0秒になった項目は、データからは時間への影響が見えなかったものです）。
+      「1行あたり」はロケーションまで歩いて探す時間、「1個あたり」はピッキング・検品・梱包の手間の目安です。${f.a>f.b*3?'<b>出荷は1行あたりの時間が大きい</b>ので、歩行距離の短縮（よく出る商品を出荷場の近くに置く・ピッキング順の見直し）が効きやすい職場です。':'<b>出荷は1個あたりの時間が大きい</b>ので、検品・梱包など個数に比例する作業の手順見直しや道具（ハンディ・台車）の改善が効きやすい職場です。'}
+      ${inUsed?`<br>${rg.label}の人時のうち、<b>約${pct(inShare)}は入荷作業</b>にかかっていると推定されます。入荷の多い日は出荷の生産性（個/人時）が下がって見えますが、「物量補正の効率」は入荷分も差し引いて評価しています。`:hasIn()?'<br>入荷の物量は、今のデータでは人時への影響がはっきり見えませんでした。データが増えると反映されます。':'<br>入荷のアイテム数・数量も入れると、入荷の多い日を「遅かった日」と誤って判定しなくなります。'}
+      当てはまりが低い（60点未満）ときは、日によって作業内容が大きく違う（応援・棚卸しなど）可能性があります。メモで記録しておきましょう。</div>`
+    :'<p class="muted">8日分以上のデータで、1行・1個あたりの標準時間を自動で割り出します。</p>';
+  const mrows=months(rows).map(m=>{const v=rows.filter(r=>r.date.startsWith(m));return{m,a:agg(v)}});
+  const wrows=[1,2,3,4,5,6,0].map(d=>({d,a:agg(cur.filter(r=>wd(r.date)===d))})).filter(x=>x.a.days);
+  const hd=`<tr><th class="l">区分</th><th>日数</th><th>出荷行</th><th>出荷個数</th>${hasIn()?'<th>入荷行</th><th>入荷数量</th>':''}<th>人時</th><th>個/人時</th>${hasSales()?'<th>人時売上高</th>':''}<th>行/人時</th><th>1行の個数</th><th>効率</th><th>パート比率</th><th>人件費/個</th></tr>`;
+  const tr=(lb,a)=>`<tr><td class="l">${lb}</td><td>${a.days}</td><td>${fmt(a.items)}</td><td>${fmt(a.pcs)}</td>${hasIn()?`<td>${fmt(a.inItems)}</td><td>${fmt(a.inQty)}</td>`:''}<td>${fmt(a.mh,1)}</td><td><b>${fmt(a.pph,1)}</b></td>${hasSales()?`<td>${a.sph?yen(a.sph):'-'}</td>`:''}<td>${fmt(a.iph,1)}</td><td>${fmt(a.ppi,1)}</td><td>${FIT?effPill(a.eff):'-'}</td><td>${pct(a.ptRatio)}</td><td>${a.cpp?fmt(a.cpp,1)+'円':'-'}</td></tr>`;
+  el.innerHTML=`
+  <div class="card"><h2>標準時間（物量の中身を考慮した基準）${Q('std')} <span class="note">全期間のデータから推定</span></h2>${stdCard}</div>
+  <div class="grid g2">
+    <div class="card"><h2>標準人時と実績人時 <span class="note">${rg.label}／斜線より上＝標準より多くかかった日</span></h2><div class="chartbox"><canvas id="cSc"></canvas></div></div>
+    <div class="card"><h2>物量と人時の関係 <span class="note">物量が増えたら人時も増えているか</span></h2><div class="chartbox"><canvas id="cVol"></canvas></div></div>
+  </div>
+  <div class="card"><h2>月別</h2><div class="tbl" style="max-height:none"><table>${hd}${mrows.map(x=>tr(+x.m.slice(0,4)+'年'+(+x.m.slice(5))+'月',x.a)).join('')}</table></div></div>
+  <div class="card"><h2>曜日別 <span class="note">${rg.label}</span></h2><div class="tbl" style="max-height:none"><table>${hd}${wrows.map(x=>tr(WD[x.d]+'曜',x.a)).join('')}${tr('<b>合計</b>',A)}</table></div></div>`;
+  if(FIT){const mx=Math.max(...cur.map(r=>Math.max(r.std,r.mh)))*1.05,mn=Math.min(...cur.map(r=>Math.min(r.std,r.mh)))*0.95;
+    mk('cSc',{type:'scatter',data:{datasets:[{label:'日',data:cur.map(r=>({x:+r.std.toFixed(1),y:+r.mh.toFixed(1),d:r.date})),backgroundColor:cur.map(r=>r.eff<0.9?C.red:r.eff>=1.05?C.green:C.blue)},{type:'line',label:'標準どおり',data:[{x:mn,y:mn},{x:mx,y:mx}],borderColor:C.grey,borderDash:[5,4],pointRadius:0}]},
+      options:{maintainAspectRatio:false,plugins:{tooltip:{callbacks:{label:c=>c.raw.d?`${md(c.raw.d)} 標準${c.raw.x} / 実績${c.raw.y}人時`:''}}},scales:{x:{title:{display:true,text:'標準人時'},min:mn,max:mx},y:{title:{display:true,text:'実績人時'},min:mn,max:mx}}}})}
+  else $('#cSc').parentNode.innerHTML='<p class="muted">8日分以上で表示します。</p>';
+  mk('cVol',{type:'scatter',data:{datasets:[{label:'日',data:cur.map(r=>({x:r.pcs,y:+r.mh.toFixed(1),d:r.date})),backgroundColor:C.blue}]},
+    options:{maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>`${md(c.raw.d)} ${fmt(c.raw.x)}個 / ${c.raw.y}人時`}}},scales:{x:{title:{display:true,text:'個数'}},y:{title:{display:true,text:'実績人時'}}}}})
+}
+
+/* ---------- 曜日別 ---------- */
+function renderWeekday(){
+  const el=$('#p-weekday'),rows=data();
+  if(!rows.length){el.innerHTML='<div class="card empty"><h3>データがまだありません</h3><p>「日次入力」から入力してください。</p></div>';return}
+  const rg=getRange(rows),cur=inR(rows,rg),A=agg(cur),st=S.settings;
+  if(!cur.length){el.innerHTML='<div class="card empty"><h3>この期間のデータがありません</h3></div>';return}
+  const W=[1,2,3,4,5,6,0].map(d=>{const v=cur.filter(r=>wd(r.date)===d);return{d,v,a:agg(v)}}).filter(x=>x.a.days);
+  const baseVol=FIT?A.std/A.days:A.avgPcs;
+  W.forEach(x=>{const a=x.a,n=a.days;
+    x.score=FIT?a.eff:a.pph;
+    x.pphMin=Math.min(...x.v.map(r=>r.pph));x.pphMax=Math.max(...x.v.map(r=>r.pph));
+    x.volIdx=(FIT?a.std/n:a.avgPcs)/baseVol;x.mhIdx=a.avgMh/A.avgMh;
+    x.need=FIT?a.std/n:(A.pph?a.avgPcs/A.pph:0);           // いつもどおりのペースで必要な人時
+    x.excess=a.avgMh-x.need;                                 // ＋＝人時が多め
+    x.ftN=sum(x.v.map(r=>r.ftN||0))/n;x.ptN=sum(x.v.map(r=>r.ptN||0))/n;
+    x.ftMH=a.ftMH/n;x.ptMH=a.ptMH/n;x.needPt=Math.max(0,x.need-x.ftMH)});
+  const by=k=>[...W].sort((p,q)=>p[k]-q[k]);
+  const best=by('score').pop(),worstW=by('score')[0],big=by('volIdx').pop(),small=by('volIdx')[0];
+  const sc=v=>FIT?pct(v):fmt(v,1)+'個/人時';
+  const hPt=st.hoursPt||6;
+  // コメント
+  const cm=W.map(x=>{const t=[];const g=x.mhIdx/x.volIdx-1;
+    if(x.excess>0.5&&g>0.04)t.push(`<span class="down">人時が多め</span>：物量に対して1日 約${fmt(x.excess,1)}人時（パート約${fmt(x.excess/hPt,1)}人分）多く使っています。早上がり・他作業の予定や、パートのシフト削減を検討。`);
+    else if(x.excess<-0.5&&g<-0.04)t.push(`<span class="up">人時が少なめ</span>：物量に対して1日 約${fmt(-x.excess,1)}人時 少ない人数で回しています。効率は良いですが、残業・誤出荷・積み残しが出ていないか確認を。`);
+    else t.push('物量と人時のバランスは平均的です。');
+    const ev=FIT?x.v.map(r=>r.eff):x.v.map(r=>r.pph),eMin=Math.min(...ev),eMax=Math.max(...ev);
+    if(x.a.days>=3&&eMin>0&&eMax/eMin>(FIT?1.25:1.4))t.push(`同じ${WD[x.d]}曜でも日によって${FIT?`効率が ${pct(eMin)}〜${pct(eMax)}`:`個/人時が ${fmt(eMin,1)}〜${fmt(eMax,1)}`} とばらつきが大きいので、遅かった日のメモ（入荷・トラブル）を確認。`);
+    if(x.volIdx>1.15)t.push(`物量が平均の${pct(x.volIdx)}と多い曜日です。前日に準備（補充・資材）を済ませておくと効果的。`);
+    return`<li><b class="w">${WD[x.d]}</b><div>${t.join('<br>')}</div></li>`}).join('');
+  // 表
+  const tbl=`<tr><th class="l">曜日</th><th>日数</th><th>平均出荷行</th><th>平均出荷個数</th>${hasIn()?'<th>平均入荷行</th><th>平均入荷数量</th>':''}<th>物量の重さ<br>(平均=100)</th><th>平均人時</th><th>人時<br>(平均=100)</th><th>正社員/パート<br>平均人数</th><th>個/人時</th>${hasSales()?'<th>人時売上高</th>':''}<th>行/人時</th><th>効率</th><th>個/人時の幅</th><th>必要人時の目安</th><th>差（1日）</th></tr>`+
+    W.map(x=>{const a=x.a;return`<tr><td class="l"><b>${WD[x.d]}曜</b></td><td>${a.days}</td><td>${fmt(a.avgItems)}</td><td>${fmt(a.avgPcs)}</td>${hasIn()?`<td>${fmt(a.avgInItems)}</td><td>${fmt(a.avgInQty)}</td>`:''}<td>${fmt(x.volIdx*100)}</td><td>${fmt(a.avgMh,1)}</td><td>${fmt(x.mhIdx*100)}</td><td>${fmt(x.ftN,1)} / ${fmt(x.ptN,1)}</td><td><b>${fmt(a.pph,1)}</b></td>${hasSales()?`<td>${a.sph?yen(a.sph):'-'}</td>`:''}<td>${fmt(a.iph,1)}</td><td>${FIT?effPill(a.eff):'-'}</td><td>${fmt(x.pphMin,1)}〜${fmt(x.pphMax,1)}</td><td>${fmt(x.need,1)}</td><td class="${x.excess>0.5?'down':x.excess<-0.5?'up':''}">${x.excess>0?'+':''}${fmt(x.excess,1)}</td></tr>`}).join('')+
+    `<tr style="background:#f6f8fb"><td class="l"><b>全体</b></td><td>${A.days}</td><td>${fmt(A.avgItems)}</td><td>${fmt(A.avgPcs)}</td>${hasIn()?`<td>${fmt(A.avgInItems)}</td><td>${fmt(A.avgInQty)}</td>`:''}<td>100</td><td>${fmt(A.avgMh,1)}</td><td>100</td><td>${fmt(sum(cur.map(r=>r.ftN||0))/A.days,1)} / ${fmt(sum(cur.map(r=>r.ptN||0))/A.days,1)}</td><td><b>${fmt(A.pph,1)}</b></td>${hasSales()?`<td>${A.sph?yen(A.sph):'-'}</td>`:''}<td>${fmt(A.iph,1)}</td><td>${FIT?effPill(A.eff):'-'}</td><td></td><td></td><td></td></tr>`;
+  // 週×曜日ヒートマップ
+  const wk={};cur.forEach(r=>{const mon=addDays(r.date,-((wd(r.date)+6)%7));(wk[mon]=wk[mon]||{})[wd(r.date)]=r});
+  const cols=[1,2,3,4,5,6,0].filter(d=>W.some(x=>x.d===d));
+  const cls=r=>{const v=FIT?r.eff:r.pph/A.pph;return v>=1.05?'hg':v<0.9?'hb':v<0.97?'hw':'hn'};
+  const heat=`<table class="heat"><tr><th class="l">週（月曜）</th>${cols.map(d=>`<th style="text-align:center">${WD[d]}</th>`).join('')}</tr>`+
+    Object.keys(wk).sort().reverse().map(m=>`<tr><td class="l">${md(m)}〜</td>${cols.map(d=>{const r=wk[m][d];return r?`<td class="${cls(r)}" title="${md(r.date)} ${fmt(r.pcs)}個 ${fmt(r.mh,1)}人時 ${esc(r.memo)}">${FIT?pct(r.eff):fmt(r.pph,1)}${r.memo?' ✎':''}</td>`:'<td class="hx">-</td>'}).join('')}</tr>`).join('')+'</table>';
+  el.innerHTML=`
+  <div class="wdc">
+    <div class="kpi main"><div class="l">いちばん生産性が高い曜日</div><div class="v">${WD[best.d]}<small>曜 ${sc(best.score)}</small></div><div class="d muted" style="color:#b9c9de">${fmt(best.a.pph,1)}個/人時</div></div>
+    <div class="kpi"><div class="l">いちばん生産性が低い曜日</div><div class="v down">${WD[worstW.d]}<small>曜 ${sc(worstW.score)}</small></div><div class="d muted">${fmt(worstW.a.pph,1)}個/人時（最高との差 ${pct(best.score/worstW.score-1)}）</div></div>
+    <div class="kpi"><div class="l">物量がいちばん多い曜日</div><div class="v">${WD[big.d]}<small>曜 平均の${pct(big.volIdx)}</small></div><div class="d muted">出荷 ${fmt(big.a.avgPcs)}個・${fmt(big.a.avgItems)}行${big.a.inQty?`／入荷 ${fmt(big.a.avgInQty)}`:''}</div></div>
+    <div class="kpi"><div class="l">物量がいちばん少ない曜日</div><div class="v">${WD[small.d]}<small>曜 平均の${pct(small.volIdx)}</small></div><div class="d muted">出荷 ${fmt(small.a.avgPcs)}個・${fmt(small.a.avgItems)}行${small.a.inQty?`／入荷 ${fmt(small.a.avgInQty)}`:''}</div></div>
+  </div>
+  <div class="grid g2" style="grid-template-columns:1.3fr 1fr">
+    <div class="card"><h2>物量と人時のバランス${Q('volidx')} <span class="note">${rg.label}／平均を100とした指数</span></h2><div class="chartbox"><canvas id="cWdBal"></canvas></div>
+      <p class="muted">オレンジ（人時）が青（物量）より高い曜日は「物量のわりに人が多い」、低い曜日は「人が足りていない」状態です。${FIT?'物量は個数だけでなくアイテム数も含めた重さ（標準人時）で比べています。':''}</p></div>
+    <div class="card"><h2>曜日ごとの所見 <span class="note">自動コメント</span></h2><ul class="cmt">${cm}</ul></div>
+  </div>
+  <div class="card"><h2>曜日別の詳細 <span class="note">${rg.label}・「必要人時の目安」は${FIT?'その曜日の平均物量をいつもどおりのペースでこなした場合':'期間平均の個/人時で計算した場合'}</span></h2><div class="tbl" style="max-height:none"><table>${tbl}</table></div></div>
+  <div class="card"><h2>週 × 曜日 の${FIT?'効率':'個/人時'} <span class="note">緑＝良い／オレンジ・赤＝遅い／✎＝メモあり（マウスを乗せると内容表示）</span></h2><div class="tbl" style="max-height:none">${heat}</div>
+    <p class="muted">特定の曜日だけ毎週赤い→曜日の体制の問題、特定の週だけ赤い→その週の出来事（入荷集中・欠員など）の問題、と見分けられます。</p></div>`;
+  mk('cWdBal',{data:{labels:W.map(x=>WD[x.d]),datasets:[
+    {type:'bar',label:'物量',data:W.map(x=>+(x.volIdx*100).toFixed(1)),backgroundColor:C.blue,borderRadius:5,yAxisID:'y'},
+    {type:'bar',label:'人時',data:W.map(x=>+(x.mhIdx*100).toFixed(1)),backgroundColor:C.orange,borderRadius:5,yAxisID:'y'},
+    {type:'line',label:FIT?'効率(%)':'個/人時',data:W.map(x=>+(FIT?x.score*100:x.score).toFixed(1)),borderColor:C.navy,backgroundColor:'#fff',pointBorderWidth:2.5,pointRadius:5,yAxisID:'y1',order:0}]},
+    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{y:{beginAtZero:true,title:{display:true,text:'指数（平均=100）'}},y1:{position:'right',grid:{display:false},title:{display:true,text:FIT?'効率(%)':'個/人時'}}}}})
+}
+
+/* ---------- 運送会社別 ---------- */
+function carAgg(rows,c){const v=rows.map(r=>(r.car&&r.car[c])||{});const n=sum(v.map(x=>x.n||0)),pcs=sum(v.map(x=>x.pcs||0)),days=rows.length;
+  const nz=v.filter(x=>x.n).map(x=>x.n);return{n,pcs,days,avgN:days?n/days:0,avgP:days?pcs/days:0,ppn:n?pcs/n:null,max:nz.length?Math.max(...nz):0,min:nz.length?Math.min(...nz):0,used:nz.length}}
+function renderCarrier(){
+  const el=$('#p-carrier'),rows=data(),cs=CARS();
+  if(!cs.length){el.innerHTML='<div class="card empty"><h3>運送会社が設定されていません</h3><p>「設定・データ」の運送会社欄に会社名を入れてください。</p></div>';return}
+  if(!rows.length||!hasCnt()&&!rows.some(r=>carSum(r,'pcs'))){el.innerHTML=`<div class="card empty"><h3>運送会社別のデータがまだありません</h3><p>「日次入力」の運送会社別の欄（${cs.map(esc).join('・')}）に件数と出荷個数を入れると、ここに集計が出ます。</p><button class="btn" onclick="go('input')">日次入力へ</button></div>`;return}
+  const rg=getRange(rows),cur=inR(rows,rg),pr=prevRange(rg),prv=pr?inR(rows,pr):[];
+  const A=agg(cur),tN=sum(cs.map(c=>carAgg(cur,c).n)),tP=sum(cs.map(c=>carAgg(cur,c).pcs));
+  const X=cs.map((c,i)=>({c,i,col:CAR_COLORS[i%CAR_COLORS.length],a:carAgg(cur,c),p:prv.length?carAgg(prv,c):null}));
+  const cards=X.map(x=>`<div class="kpi"><div class="l"><span class="dotc" style="background:${x.col}"></span> ${esc(x.c)}</div><div class="v">${fmt(x.a.n)}<small>件</small></div>
+    <div class="d muted">構成比 ${pct(tN?x.a.n/tN:null)}／1件 ${fmt(x.a.ppn,1)}個</div><div class="d">${x.p&&x.p.n?deltaHtml(x.a.avgN,x.p.avgN):'<span class="muted">前期間比 -</span>'}</div></div>`).join('');
+  const cover=A.pcs?tP/A.pcs:null;
+  const tbl=`<tr><th class="l">運送会社</th><th>件数</th><th>出荷個数</th><th>件数の構成比</th><th>個数の構成比</th><th>1日平均 件数</th><th>1日平均 個数</th><th>1件あたり個数</th><th>件数の幅（日）</th><th>1日平均件数<br>前期間比</th></tr>`+
+    X.map(x=>`<tr><td class="l"><span class="dotc" style="background:${x.col}"></span> <b>${esc(x.c)}</b></td><td>${fmt(x.a.n)}</td><td>${fmt(x.a.pcs)}</td><td>${pct(tN?x.a.n/tN:null,1)}</td><td>${pct(tP?x.a.pcs/tP:null,1)}</td><td>${fmt(x.a.avgN,1)}</td><td>${fmt(x.a.avgP,0)}</td><td>${fmt(x.a.ppn,1)}</td><td>${x.a.used?fmt(x.a.min)+'〜'+fmt(x.a.max):'-'}</td><td>${x.p&&x.p.n?deltaHtml(x.a.avgN,x.p.avgN).replace(/ <span class="muted">前期間比<\/span>/,''):'-'}</td></tr>`).join('')+
+    `<tr style="background:#f8f9fc"><td class="l"><b>合計</b></td><td>${fmt(tN)}</td><td>${fmt(tP)}</td><td>100%</td><td>100%</td><td>${fmt(cur.length?tN/cur.length:0,1)}</td><td>${fmt(cur.length?tP/cur.length:0)}</td><td>${fmt(tN?tP/tN:null,1)}</td><td></td><td></td></tr>`;
+  const wds=[1,2,3,4,5,6,0].filter(d=>cur.some(r=>wd(r.date)===d));
+  const wtbl=`<tr><th class="l">曜日</th>${X.map(x=>`<th><span class="dotc" style="background:${x.col}"></span> ${esc(x.c)}<br>件数／個数</th>`).join('')}<th>合計件数</th></tr>`+
+    wds.map(d=>{const v=cur.filter(r=>wd(r.date)===d);const t=sum(X.map(x=>carAgg(v,x.c).avgN));
+      return`<tr><td class="l"><b>${WD[d]}曜</b> <span class="muted">${v.length}日</span></td>${X.map(x=>{const a=carAgg(v,x.c);const hi=x.a.avgN&&a.avgN>x.a.avgN*1.15,lo=x.a.avgN&&a.avgN<x.a.avgN*0.85;return`<td class="${hi?'down':lo?'up':''}">${fmt(a.avgN,1)} <span class="muted">／${fmt(a.avgP)}</span></td>`}).join('')}<td><b>${fmt(t,1)}</b></td></tr>`}).join('');
+  // 所見
+  const notes=[];
+  const top=[...X].sort((p,q)=>q.a.n-p.a.n)[0];if(top&&tN)notes.push(`件数がいちばん多いのは<b>${esc(top.c)}</b>（${pct(top.a.n/tN)}）。この会社の集荷時刻に合わせて、ピッキング・梱包の順番を組むと締め切り前の混雑を減らせます。`);
+  const ppnS=X.filter(x=>x.a.ppn).sort((p,q)=>p.a.ppn-q.a.ppn);if(ppnS.length>=2&&ppnS[ppnS.length-1].a.ppn>ppnS[0].a.ppn*1.5)notes.push(`1件あたりの個数は <b>${esc(ppnS[0].c)}</b> が ${fmt(ppnS[0].a.ppn,1)}個と少なく、<b>${esc(ppnS[ppnS.length-1].c)}</b> は ${fmt(ppnS[ppnS.length-1].a.ppn,1)}個。小口が多い会社は送り状の発行・貼付の手間が個数のわりに大きくなります。`);
+  X.forEach(x=>{if(x.p&&x.p.avgN&&Math.abs(x.a.avgN/x.p.avgN-1)>0.15)notes.push(`<b>${esc(x.c)}</b> の1日平均件数が前期間より ${pct(x.a.avgN/x.p.avgN-1)}${x.a.avgN>x.p.avgN?'増えて':'減って'}います。`)});
+  if(FIT&&FIT.g>0)notes.push(`標準時間の計算では、出荷<b>1件あたり約${fmt(FIT.g*3600,1)}秒</b>（送り状・仕分け・積込みなど件数に比例する作業）と推定されています。`);
+  if(cover!=null&&cover<0.95&&tP)notes.push(`運送会社${cs.length}社の個数合計は出荷個数の ${pct(cover)} です。残りは他の配送手段（自社便・持ち込み等）か、入力漏れの可能性があります。`);
+  el.innerHTML=`
+  <div class="wdc" style="grid-template-columns:repeat(${Math.min(4,cs.length)},1fr)">${cards}</div>
+  <div class="grid g2" style="grid-template-columns:1.6fr 1fr">
+    <div class="card"><h2>日別の件数 <span class="note">${rg.label}（運送会社ごとに積み上げ）</span></h2><div class="chartbox"><canvas id="cCarDay"></canvas></div></div>
+    <div class="card"><h2>構成比 <span class="note">件数</span></h2><div class="chartbox"><canvas id="cCarPie"></canvas></div></div>
+  </div>
+  <div class="card"><h2>運送会社別の集計${Q('share')} <span class="note">${rg.label}・${cur.length}日</span></h2><div class="tbl" style="max-height:none"><table>${tbl}</table></div>
+    ${cover!=null&&tP?`<p class="muted" style="margin-top:10px">運送会社の個数合計 ${fmt(tP)}個 ／ 出荷個数 ${fmt(A.pcs)}個（${pct(cover)}）</p>`:''}</div>
+  <div class="grid g2" style="grid-template-columns:1.4fr 1fr">
+    <div class="card"><h2>曜日 × 運送会社 <span class="note">1日平均の件数／個数・赤＝その会社の平均より15%以上多い曜日</span></h2><div class="tbl" style="max-height:none"><table>${wtbl}</table></div>
+      <p class="muted" style="margin-top:8px">集荷トラックの台数・時刻の相談や、曜日ごとの梱包担当の配置に使えます。</p></div>
+    <div class="card"><h2>所見 <span class="note">自動コメント</span></h2><ul class="cmt">${notes.map(t=>`<li><div>${t}</div></li>`).join('')||'<li>データが増えると表示されます。</li>'}</ul></div>
+  </div>`;
+  mk('cCarDay',{type:'bar',data:{labels:cur.map(r=>md(r.date)+'('+WD[wd(r.date)]+')'),datasets:X.map(x=>({label:x.c,data:cur.map(r=>(r.car&&r.car[x.c]&&r.car[x.c].n)||0),backgroundColor:x.col,borderRadius:3,stack:'s'}))},
+    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:12}},y:{stacked:true,title:{display:true,text:'件数'}}}}});
+  mk('cCarPie',{type:'doughnut',data:{labels:X.map(x=>x.c),datasets:[{data:X.map(x=>x.a.n),backgroundColor:X.map(x=>x.col),borderColor:'#fff',borderWidth:3}]},
+    options:{maintainAspectRatio:false,cutout:'62%',plugins:{legend:{position:'bottom',align:'center'},tooltip:{callbacks:{label:c=>`${c.label}: ${fmt(c.raw)}件（${pct(tN?c.raw/tN:0,1)}）`}}}}})
+}
+
+/* ---------- 出荷時間（法人別ストップウォッチ） ---------- */
+const TIMES=()=>S.times||(S.times=[]);
+const RUN=()=>S.running||(S.running={});
+const tsec=t=>Math.max(0,(t.end-t.start)/1000);
+function durFmt(s){s=Math.max(0,Math.floor(s||0));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return`${h}:${String(m).padStart(2,'0')}:${String(x).padStart(2,'0')}`}
+function durJ(s){s=Math.round((s||0)/60);const h=Math.floor(s/60),m=s%60;return h?`${h}時間${m?m+'分':''}`:`${m}分`}
+function hmOf(ms){const d=new Date(ms);return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+// 出荷時間の集計期間：直近N日は「今日」までを含める（日次入力がまだの日の計測も入るように）
+function tmRange(){const rows=allRows(),today=toDS(new Date()),p=state.period;
+  if(p==='d30'||p==='d90'||!rows.length){const n=p==='d90'?90:30,last=rows.length&&rows[rows.length-1].date>today?rows[rows.length-1].date:today;return{from:addDays(last,-(n-1)),to:last,label:`直近${n}日`}}
+  if(p==='all'){const ds=[...rows.map(r=>r.date),...TIMES().map(t=>t.date)].sort();return{from:ds[0],to:ds[ds.length-1],label:'全期間',all:true}}
+  return getRange(rows)}
+function shipTimeStats(rg){
+  const T=TIMES().filter(t=>rg&&t.date>=rg.from&&t.date<=rg.to),by={};
+  T.forEach(t=>{const o=by[t.code]=by[t.code]||{k:t.code,sec:0,mh:0,cnt:0,dates:new Set(),mhD:{}};const s=tsec(t);o.sec+=s;o.mh+=s*(t.n||1)/3600;o.cnt++;o.dates.add(t.date);o.mhD[t.date]=(o.mhD[t.date]||0)+s*(t.n||1)/3600});
+  const recs={};S.records.forEach(r=>recs[r.date]=r);
+  return Object.values(by).map(o=>{let pcs=0,items=0,mhP=0;o.dates.forEach(d=>{const v=recs[d]&&recs[d].corp&&recs[d].corp[o.k];if(v&&(v.pcs||v.items)){pcs+=v.pcs||0;items+=v.items||0;mhP+=o.mhD[d]}});
+    return Object.assign(o,{n:corpName(o.k),days:o.dates.size,avgSec:o.dates.size?o.sec/o.dates.size:0,perRun:o.cnt?o.sec/o.cnt:0,pcs,items,mhP,pph:mhP?pcs/mhP:null,iph:mhP?items/mhP:null})}).sort((a,b)=>b.sec-a.sec)}
+function todayCorp(code){const d=toDS(new Date()),v=TIMES().filter(t=>t.date===d&&t.code===code);return{sec:sum(v.map(tsec)),cnt:v.length}}
+function tmStart(code){const R=RUN();if(R[code])return;R[code]={start:Date.now(),n:Math.max(1,num(state.tmN[code])||1)};save();renderTmGrid();toast(`${corpName(code)} スタート`)}
+function tmStop(code){const R=RUN(),r=R[code];if(!r)return;const end=Date.now();
+  if(end-r.start<5000&&!confirm('5秒未満です。記録しますか？（キャンセルすると記録せずに止めます）')){delete R[code];save();renderTmGrid();return}
+  TIMES().push({id:end.toString(36)+Math.random().toString(36).slice(2,5),date:toDS(new Date(r.start)),code,start:r.start,end,n:r.n||1});delete R[code];save();
+  if(state.page==='timer'){renderTmGrid();renderTmLog();renderTmSum()}else render();toast(`${corpName(code)} ストップ：${durJ((end-r.start)/1000)}`)}
+function tmStopAll(){const ks=Object.keys(RUN());if(!ks.length)return;if(!confirm(`計測中の ${ks.length}社 をすべてストップします。よろしいですか？`))return;ks.forEach(k=>{const r=RUN()[k];const end=Date.now();TIMES().push({id:end.toString(36)+Math.random().toString(36).slice(2,5)+k,date:toDS(new Date(r.start)),code:k,start:r.start,end,n:r.n||1});delete RUN()[k]});save();render();toast('すべてストップしました')}
+function tmSetN(code,v){v=Math.max(1,num(v)||1);state.tmN[code]=v;const r=RUN()[code];if(r){r.n=v;save()}}
+function tmDel(id){const t=TIMES().find(x=>x.id===id);if(!t||!confirm(`${corpName(t.code)} ${hmOf(t.start)}〜${hmOf(t.end)} の記録を削除しますか？`))return;S.times=TIMES().filter(x=>x.id!==id);save();renderTmGrid();renderTmLog();renderTmSum();toast('削除しました')}
+function tmAdd(){const code=$('#tmACorp').value,d=$('#tmADate').value,a=$('#tmAS').value,b=$('#tmAE').value,n=Math.max(1,num($('#tmAN').value)||1);
+  if(!code||!d||!a||!b)return alert('法人・日付・開始・終了を入れてください');let s=new Date(`${d}T${a}`).getTime(),e=new Date(`${d}T${b}`).getTime();if(e<=s)e+=86400000;
+  TIMES().push({id:Date.now().toString(36)+'m',date:d,code,start:s,end:e,n,manual:true});save();state.tmDate=d;renderTmGrid();renderTmLog();renderTmSum();toast('追加しました')}
+function renderTimer(){
+  const el=$('#p-timer');if(!state.tmDate)state.tmDate=toDS(new Date());
+  if(!CORPS().length){el.innerHTML='<div class="card empty"><h3>法人が登録されていません</h3><p>「設定・データ」の法人欄に「コード 名前」を入れてください。</p></div>';return}
+  el.innerHTML=`<div class="card"><h2>法人別 出荷時間の計測${Q('shiptime')} <span class="note">プルダウンで法人を選び、出荷作業を始めたら「スタート」、終わったら「ストップ」。何回でも計れて、1日の合計になります</span></h2>
+    <div class="tm-bar"><label class="f" style="min-width:min(420px,100%)">計測する法人<select id="tmSel" class="tm-sel"></select></label><span id="tmStats" style="align-self:flex-end"></span><span class="sp" style="flex:1"></span><button class="btn" id="tmStopAll" style="align-self:flex-end">計測中をすべてストップ</button></div>
+    <div id="tmGrid"></div>
+    <p class="muted" style="margin-top:12px">人数＝その法人の出荷を何人でやったか（人時＝時間×人数）。計測中にページを閉じても、開き直せば続きから計れます（）。</p></div>
+  <div class="grid g2" style="grid-template-columns:1fr 1.25fr">
+    <div class="card"><h2>計測の記録 <span class="note">間違えたら削除、計り忘れは手入力で追加</span></h2>
+      <div class="row" style="margin-bottom:10px"><label class="f">日付<input type="date" id="tmDate" value="${state.tmDate}"></label></div>
+      <div class="tbl" style="max-height:360px"><table id="tmLog"></table></div>
+      <div class="form" style="grid-template-columns:1.6fr 1.1fr .9fr .9fr .6fr auto;margin-top:14px">
+        <label class="f">法人<select id="tmACorp">${CORPS().map(c=>`<option value="${esc(c.code)}">${esc(c.code)} ${esc(c.name)}</option>`).join('')}</select></label>
+        <label class="f">日付<input type="date" id="tmADate" value="${state.tmDate}"></label>
+        <label class="f">開始<input type="time" id="tmAS"></label>
+        <label class="f">終了<input type="time" id="tmAE"></label>
+        <label class="f">人数<input type="number" id="tmAN" min="1" value="1"></label>
+        <div><button class="btn" id="tmAddBtn">追加</button></div></div></div>
+    <div class="card" id="tmSum"></div>
+  </div>`;
+  $('#tmSel').onchange=e=>{state.tmSel=e.target.value;try{localStorage.setItem(KEY+'.tmSel',state.tmSel)}catch(x){}renderTmGrid()};
+  $('#tmStopAll').onclick=tmStopAll;$('#tmDate').onchange=e=>{state.tmDate=e.target.value;$('#tmADate').value=e.target.value;renderTmLog()};$('#tmAddBtn').onclick=tmAdd;
+  renderTmGrid();renderTmLog();renderTmSum()}
+function renderTmGrid(){const g=$('#tmGrid');if(!g)return;const R=RUN(),all=CORPS(),today=toDS(new Date());
+  if(!state.tmSel){try{state.tmSel=localStorage.getItem(KEY+'.tmSel')||''}catch(x){}}
+  if(!all.some(c=>c.code===state.tmSel))state.tmSel=(Object.keys(R)[0])||(all[0]&&all[0].code)||'';
+  // プルダウン（全法人・計測中は●、今日計測済みは✓）
+  const sel=$('#tmSel');sel.innerHTML=all.map(c=>{const t=todayCorp(c.code);return`<option value="${esc(c.code)}">${R[c.code]?'● ':t.cnt?'✓ ':'　 '}${esc(c.code)}　${esc(c.name)}${R[c.code]?'（計測中）':t.cnt?`（今日 ${durJ(t.sec)}）`:''}</option>`}).join('');sel.value=state.tmSel;
+  const c=all.find(x=>x.code===state.tmSel);if(!c){g.innerHTML='';return}
+  const r=R[c.code],t=todayCorp(c.code),ses=TIMES().filter(x=>x.date===today&&x.code===c.code).sort((a,b)=>a.start-b.start),last=ses[ses.length-1];
+  const others=Object.keys(R).filter(k=>k!==c.code);
+  g.innerHTML=`<div class="tm big${r?' run':''}">
+    <div class="hd"><code>${esc(c.code)}</code><span>${esc(c.name)}</span>${r?'<i class="livedot"></i>':''}</div>
+    <div class="lb">${r?'計測中':last?'前回の計測':'まだ計測していません'}</div>
+    <div class="clk"${r?` data-run="${r.start}"`:''}>${r?durFmt((Date.now()-r.start)/1000):last?durFmt(tsec(last)):'0:00:00'}</div>
+    <div class="rng">（${r?`${hmOf(r.start)} 〜 <span class="now">計測中</span>`:last?`${hmOf(last.start)} 〜 ${hmOf(last.end)}`:'-- : -- 〜 -- : --'}）</div>
+    <div class="ctl"><label>人数<input type="number" min="1" step="1" value="${r?r.n:(state.tmN[c.code]||1)}" onchange="tmSetN('${esc(c.code)}',this.value)"></label>${r?`<button class="btn stop" onclick="tmStop('${esc(c.code)}')">■ ストップ</button>`:`<button class="btn go" onclick="tmStart('${esc(c.code)}')">▶ スタート</button>`}</div>
+    <div class="sub">今日の合計 <b>${durJ(t.sec)}</b>（${t.cnt}回）</div>
+    ${ses.length?`<div class="tm-ses">${ses.map((x,i)=>`<div><span class="muted">${i+1}回目</span><span>（${hmOf(x.start)} 〜 ${hmOf(x.end)}）</span><b>${durFmt(tsec(x))}</b><span class="muted">${x.n||1}人</span></div>`).join('')}</div>`:''}
+  </div>
+  ${others.length?`<div class="tm-others"><span class="muted">ほかに計測中：</span>${others.map(k=>`<button class="btn sm" onclick="state.tmSel='${esc(k)}';renderTmGrid()"><i class="livedot"></i> ${esc(corpName(k))} <b data-run="${R[k].start}">${durFmt((Date.now()-R[k].start)/1000)}</b></button>`).join('')}</div>`:''}`;
+  const tt=TIMES().filter(t=>t.date===today),nr=Object.keys(R).length;
+  $('#tmStats').innerHTML=`<span class="tm-stat">${nr?'<i class="livedot"></i>':''}計測中 <b>${nr}</b>社</span> <span class="tm-stat">今日の計測 <b>${durJ(sum(tt.map(tsec)))}</b>・${new Set(tt.map(t=>t.code)).size}社</span>`;
+  $('#tmStopAll').style.display=nr?'':'none'}
+function renderTmLog(){const t=$('#tmLog');if(!t)return;const v=TIMES().filter(x=>x.date===state.tmDate).sort((a,b)=>a.start-b.start);
+  t.innerHTML=`<tr><th class="l">法人</th><th>開始</th><th>終了</th><th>時間</th><th>人数</th><th>人時</th><th></th></tr>`+(v.length?v.map(x=>`<tr><td class="l"><code style="font-size:11px;color:#9a3412">${esc(x.code)}</code> ${esc(corpName(x.code))}${x.manual?' <span class="pill n">手入力</span>':''}</td><td>${hmOf(x.start)}</td><td>${hmOf(x.end)}</td><td><b>${durFmt(tsec(x))}</b></td><td>${x.n||1}</td><td>${fmt(tsec(x)*(x.n||1)/3600,2)}</td><td><button class="btn sm danger" onclick="tmDel('${x.id}')">削除</button></td></tr>`).join('')+
+    `<tr style="background:#f8f9fc"><td class="l"><b>合計</b> <span class="muted">${new Set(v.map(x=>x.code)).size}社・${v.length}回</span></td><td></td><td></td><td><b>${durFmt(sum(v.map(tsec)))}</b></td><td></td><td>${fmt(sum(v.map(x=>tsec(x)*(x.n||1)/3600)),2)}</td><td></td></tr>`:'<tr><td colspan="7" class="l muted">この日の記録はありません</td></tr>')}
+function tmSumTable(X,max){return`<table><tr><th class="l">法人</th><th>計測日数</th><th>回数</th><th>合計時間</th><th>合計人時</th><th>1日平均</th><th>1回平均</th><th>個/人時<br><span class="muted">（計測）</span></th><th>行/人時<br><span class="muted">（計測）</span></th></tr>`+
+  X.slice(0,max||999).map(x=>`<tr><td class="l"><code style="font-size:11px;color:#9a3412">${esc(x.k)}</code> <b>${esc(x.n)}</b></td><td>${x.days}日</td><td>${x.cnt}</td><td>${durJ(x.sec)}</td><td>${fmt(x.mh,1)}</td><td>${durJ(x.avgSec)}</td><td>${durJ(x.perRun)}</td><td><b>${x.pph?fmt(x.pph,1):'-'}</b></td><td>${x.iph?fmt(x.iph,1):'-'}</td></tr>`).join('')+'</table>'}
+function renderTmSum(){const el=$('#tmSum');if(!el)return;const rg=tmRange(),X=shipTimeStats(rg);
+  if(!X.length){el.innerHTML=`<h2>法人別の集計 <span class="note">${rg.label}</span></h2><p class="muted">計測するとここに法人ごとの合計時間・1日平均・個/人時が出ます。</p>`;return}
+  const tot=sum(X.map(x=>x.sec));
+  el.innerHTML=`<h2>法人別の集計${Q('shiptime')} <span class="note">${rg.label}・合計 ${durJ(tot)}</span></h2><div class="tbl" style="max-height:440px">${tmSumTable(X)}</div>
+   <p class="muted" style="margin-top:10px">個/人時（計測）＝ その法人の出荷個数 ÷ 計測した人時（日次入力で法人別の個数を入れた日だけで計算）。法人ごとの「手間のかかり方」を比べられます。</p>`}
+setInterval(()=>{$$('[data-run]').forEach(e=>e.textContent=durFmt((Date.now()-+e.dataset.run)/1000))},1000);
+
+/* ---------- 法人別 ---------- */
+function usedCorps(rows){const s=new Set();rows.forEach(r=>Object.keys(r.corp||{}).forEach(k=>s.add(k)));const all=CORPS().map(c=>c.code);return[...all.filter(k=>s.has(k)),...[...s].filter(k=>!all.includes(k)).sort()]}
+function corpAgg(rows,k){const v=rows.map(r=>(r.corp&&r.corp[k])||{});const items=sum(v.map(x=>x.items||0)),pcs=sum(v.map(x=>x.pcs||0)),days=rows.length,used=v.filter(x=>x.items||x.pcs).length;
+  return{items,pcs,days,used,avgP:days?pcs/days:0,avgI:days?items/days:0,avgPu:used?pcs/used:0,ppi:items?pcs/items:null}}
+function renderCorp(){
+  const el=$('#p-corp'),rows=data();
+  if(!rows.some(r=>r.corp&&Object.keys(r.corp).length)){el.innerHTML=`<div class="card empty"><h3>法人別のデータがまだありません</h3><p>「日次入力」の法人別の欄で法人を選び、出荷アイテム数と個数を入れると、ここに集計が出ます。</p><button class="btn" onclick="go('input')">日次入力へ</button></div>`;return}
+  const rg=getRange(rows),cur=inR(rows,rg),pr=prevRange(rg),prv=pr?inR(rows,pr):[];
+  const A=agg(cur),ks=usedCorps(cur);
+  if(!ks.length){el.innerHTML=`<div class="card empty"><h3>${rg.label}の法人別データはありません</h3><p>上の集計期間を切り替えてください。</p></div>`;return}
+  let X=ks.map(k=>({k,n:corpName(k),a:corpAgg(cur,k),p:prv.length?corpAgg(prv,k):null})).sort((p,q)=>q.a.pcs-p.a.pcs);
+  const tP=sum(X.map(x=>x.a.pcs)),tI=sum(X.map(x=>x.a.items));let cum=0;
+  X.forEach((x,i)=>{x.col=CORP_COLORS[Math.min(i,CORP_COLORS.length-1)];x.sh=tP?x.a.pcs/tP:0;cum+=x.sh;x.cum=cum;x.abc=cum-x.sh<0.8?'A':cum-x.sh<0.95?'B':'C'});
+  const cover=A.pcs?tP/A.pcs:null,coverI=A.items?tI/A.items:null,nA=X.filter(x=>x.abc==='A').length,top3=sum(X.slice(0,3).map(x=>x.sh));
+  const kpi=(l,v,u,d)=>`<div class="kpi"><div class="l">${l}</div><div class="v">${v}<small>${u}</small></div><div class="d muted">${d}</div></div>`;
+  const cards=kpi('出荷のあった法人',fmt(X.length),'社',`${rg.label}・登録 ${CORPS().length}社中`)+
+    kpi('法人計の出荷個数',fmt(tP),'個',cover!=null?`出荷個数全体の ${pct(cover)}（アイテム ${pct(coverI)}）`:'')+
+    kpi('上位3社のシェア',pct(top3),'',`A（上位で80%まで）＝ ${nA}社`)+
+    kpi('法人計 1行あたり個数',fmt(tI?tP/tI:null,1),'個',`全体 ${fmt(A.ppi,1)}個`);
+  const tbl=`<tr><th>順位</th><th class="l">法人</th><th>ABC</th><th>出荷日数</th><th>アイテム数</th><th>出荷個数</th><th>個数の構成比</th><th>累積構成比</th><th>1日平均 個数<br><span class="muted">（全稼働日）</span></th><th>出荷日の平均個数</th><th>1行あたり個数</th><th>1日平均個数<br>前期間比</th></tr>`+
+    X.map((x,i)=>`<tr><td>${i+1}</td><td class="l"><span class="dotc" style="background:${x.col}"></span> <code style="font-size:11px;color:#9a3412">${esc(x.k)}</code> <b>${esc(x.n)}</b></td><td><span class="pill ${x.abc==='A'?'g':x.abc==='B'?'w':'n'}">${x.abc}</span></td><td>${x.a.used}<span class="muted">／${cur.length}日</span></td><td>${fmt(x.a.items)}</td><td><b>${fmt(x.a.pcs)}</b></td><td>${pct(x.sh,1)}</td><td>${pct(x.cum,1)}</td><td>${fmt(x.a.avgP,1)}</td><td>${fmt(x.a.avgPu,1)}</td><td>${fmt(x.a.ppi,1)}</td><td>${x.p&&x.p.pcs?deltaHtml(x.a.avgP,x.p.avgP).replace(/ <span class="muted">前期間比<\/span>/,''):'-'}</td></tr>`).join('')+
+    `<tr style="background:#f8f9fc"><td></td><td class="l"><b>法人計</b></td><td></td><td></td><td>${fmt(tI)}</td><td><b>${fmt(tP)}</b></td><td>100%</td><td></td><td>${fmt(cur.length?tP/cur.length:0,1)}</td><td></td><td>${fmt(tI?tP/tI:null,1)}</td><td></td></tr>`+
+    (cover!=null&&A.pcs>tP?`<tr><td></td><td class="l muted">法人の入力なし（その他・入力漏れ）</td><td></td><td></td><td class="muted">${fmt(Math.max(0,A.items-tI))}</td><td class="muted">${fmt(A.pcs-tP)}</td><td></td><td></td><td></td><td></td><td></td><td></td></tr>`:'');
+  // 曜日 × 上位法人
+  const TOP=X.slice(0,6),wds=[1,2,3,4,5,6,0].filter(d=>cur.some(r=>wd(r.date)===d));
+  const wtbl=`<tr><th class="l">曜日</th>${TOP.map(x=>`<th><span class="dotc" style="background:${x.col}"></span> ${esc(x.n.replace(/㈱|㈲|株式会社/g,''))}</th>`).join('')}<th>法人計</th></tr>`+
+    wds.map(d=>{const v=cur.filter(r=>wd(r.date)===d);return`<tr><td class="l"><b>${WD[d]}曜</b> <span class="muted">${v.length}日</span></td>${TOP.map(x=>{const a=corpAgg(v,x.k);const hi=x.a.avgP&&a.avgP>x.a.avgP*1.2,lo=x.a.avgP&&a.avgP<x.a.avgP*0.8;return`<td class="${hi?'down':lo?'up':''}">${fmt(a.avgP)}</td>`}).join('')}<td><b>${fmt(sum(X.map(x=>corpAgg(v,x.k).avgP)))}</b></td></tr>`}).join('');
+  // 所見
+  const notes=[];
+  if(X[0]&&tP)notes.push(`出荷個数がいちばん多いのは<b>${esc(X[0].n)}</b>（${pct(X[0].sh)}）。上位3社で ${pct(top3)}、上位 <b>${nA}社</b> で全体の約8割を占めます（A法人）。A法人の出荷日・締め時刻に合わせて人員とピッキング順を組むのが効果的です。`);
+  const pp=X.filter(x=>x.a.ppi&&x.a.items>=20).sort((p,q)=>p.a.ppi-q.a.ppi);
+  if(pp.length>=2&&pp[pp.length-1].a.ppi>pp[0].a.ppi*1.6)notes.push(`1行あたりの個数は <b>${esc(pp[0].n)}</b> が ${fmt(pp[0].a.ppi,1)}個と小口、<b>${esc(pp[pp.length-1].n)}</b> は ${fmt(pp[pp.length-1].a.ppi,1)}個とまとまっています。小口の法人は個数のわりにピッキングの手間（行数）が大きくなります。`);
+  X.forEach(x=>{if(x.p&&x.p.avgP>=5&&Math.abs(x.a.avgP/x.p.avgP-1)>0.2)notes.push(`<b>${esc(x.n)}</b> の1日平均個数が前期間より ${pct(Math.abs(x.a.avgP/x.p.avgP-1))}${x.a.avgP>x.p.avgP?'増えて':'減って'}います。`)});
+  const irr=X.filter(x=>x.a.used&&x.a.used<cur.length*0.5&&x.sh>=0.05);if(irr.length)notes.push(`${irr.map(x=>`<b>${esc(x.n)}</b>`).join('・')} は出荷のある日が限られ（半分未満）、出る日にまとまって出ます。出荷予定が分かれば前日に人員を合わせられます。`);
+  if(cover!=null&&cover<0.95&&tP)notes.push(`法人別に入力された個数は出荷個数全体の ${pct(cover)} です。残りは登録外の取引先か入力漏れの可能性があります。`);
+  const dayT=X.slice(0,5);
+  el.innerHTML=`
+  <div class="wdc">${cards}</div>
+  <div class="grid g2" style="grid-template-columns:1fr 1.3fr">
+    <div class="card"><h2>法人別の出荷個数${Q('corp')} <span class="note">${rg.label}・多い順</span></h2><div class="chartbox" style="height:${Math.max(260,X.length*26+40)}px"><canvas id="cCorpBar"></canvas></div></div>
+    <div class="card"><h2>日別の出荷個数 <span class="note">上位5社＋その他の法人（積み上げ）</span></h2><div class="chartbox" style="height:${Math.max(260,X.length*26+40)}px"><canvas id="cCorpDay"></canvas></div></div>
+  </div>
+  <div class="card"><h2>法人別の集計${Q('abc')} <span class="note">${rg.label}・${cur.length}日</span></h2><div class="tbl" style="max-height:none"><table>${tbl}</table></div>
+    <p class="muted" style="margin-top:10px">1日平均（全稼働日）＝期間の個数 ÷ 期間の稼働日数。出荷日の平均＝その法人の出荷があった日だけで割った値です。</p></div>
+  ${(()=>{const T=shipTimeStats(rg);return T.length?`<div class="card"><h2>法人別の出荷時間（計測）${Q('shiptime')} <span class="note">${rg.label}・「出荷時間」画面のスタート／ストップの記録</span></h2><div class="tbl" style="max-height:none">${tmSumTable(T)}</div></div>`:''})()}
+  <div class="grid g2" style="grid-template-columns:1.4fr 1fr">
+    <div class="card"><h2>曜日 × 上位法人 <span class="note">1日平均の出荷個数・赤＝その法人の平均より20%以上多い曜日</span></h2><div class="tbl" style="max-height:none"><table>${wtbl}</table></div></div>
+    <div class="card"><h2>所見 <span class="note">自動コメント</span></h2><ul class="cmt">${notes.map(t=>`<li><div>${t}</div></li>`).join('')||'<li>データが増えると表示されます。</li>'}</ul></div>
+  </div>`;
+  mk('cCorpBar',{type:'bar',data:{labels:X.map(x=>x.n),datasets:[{label:'出荷個数',data:X.map(x=>x.a.pcs),backgroundColor:X.map(x=>x.col),borderRadius:5,barThickness:16}]},
+    options:{indexAxis:'y',maintainAspectRatio:false,plugins:{legend:{display:false},tooltip:{callbacks:{label:c=>{const x=X[c.dataIndex];return`${fmt(x.a.pcs)}個（${pct(x.sh,1)}）／${fmt(x.a.items)}行`}}}},scales:{x:{title:{display:true,text:'個数'}},y:{grid:{display:false},ticks:{autoSkip:false}}}}});
+  const others=X.slice(5).map(x=>x.k);
+  mk('cCorpDay',{type:'bar',data:{labels:cur.map(r=>md(r.date)+'('+WD[wd(r.date)]+')'),datasets:[...dayT.map(x=>({label:x.n,data:cur.map(r=>(r.corp&&r.corp[x.k]&&r.corp[x.k].pcs)||0),backgroundColor:x.col,borderRadius:2,stack:'s'})),...(others.length?[{label:'その他の法人',data:cur.map(r=>sum(others.map(k=>(r.corp&&r.corp[k]&&r.corp[k].pcs)||0))),backgroundColor:'#cbd5e1',borderRadius:2,stack:'s'}]:[])]},
+    options:{maintainAspectRatio:false,interaction:{mode:'index',intersect:false},plugins:{legend:{position:'bottom',align:'center'}},scales:{x:{stacked:true,grid:{display:false},ticks:{maxRotation:0,autoSkip:true,maxTicksLimit:12}},y:{stacked:true,title:{display:true,text:'個数'}}}}})
+}
+
+/* ---------- 用語・計算式 ---------- */
+// cat:カテゴリ / k:キー / t:用語 / y:読み・別名 / m:意味 / f:計算式 / ex:例 / w:表示場所 / now:今のデータでの値
+const GLOSS=[
+ {cat:'基本の数字',k:'items',t:'出荷アイテム数（行）',y:'明細数・行数',m:'その日に出荷した明細の行数です。同じ商品でも出荷先が違えば別の行として数えます。「何か所の棚に取りに行ったか」に近い数字で、歩く時間・探す時間に関係します。',w:['日次入力','ダッシュボード']},
+ {cat:'基本の数字',k:'pcs',t:'出荷個数',y:'ピース数',m:'その日に出荷した商品の個数の合計です。運送会社別の個数を入れて、この欄を空にした場合は、運送会社の個数の合計が自動で入ります。',f:'出荷個数 ＝ 入力値（空欄なら 運送会社別の個数の合計）',w:['日次入力']},
+ {cat:'基本の数字',k:'cnt',t:'出荷件数',y:'送り状数・口数',m:'運送会社ごとに入力した件数（送り状の数）の合計です。送り状の発行・貼付・仕分け・積込みなど、件数に比例する作業の量を表します。',f:'出荷件数 ＝ 運送会社ごとの件数の合計',w:['日次入力','運送会社別','人員計画']},
+ {cat:'基本の数字',k:'inbound',t:'入荷アイテム数・入荷数量',m:'その日に入荷した明細の行数と数量です。入荷作業にかかった時間を標準時間から差し引いて評価するために使います（入力は任意）。',w:['日次入力','分析']},
+ {cat:'基本の数字',k:'corp',t:'法人別 出荷アイテム数・個数',y:'得意先別',m:'出荷アイテム数（行）と個数を、出荷先の法人（得意先）ごとに分けた数字です。日次入力のプルダウンで法人を選んで入力します（複数選択可・入力は任意）。出荷アイテム数・個数の欄を空にした場合は、法人別の合計が自動で入ります。法人は設定でコードと名前を変更できます。',f:'法人計 ＝ 選んだ法人のアイテム数（個数）の合計\n1行あたり個数 ＝ その法人の個数 ÷ その法人のアイテム数\nカバー率 ＝ 法人計の個数 ÷ 出荷個数全体',w:['日次入力','法人別'],now:c=>{const t=sum((c.cur||[]).map(r=>corpSum(r,'pcs')));return t&&c.A&&c.A.pcs?`${c.rg.label}：法人計 ${fmt(t)}個（全体の ${pct(t/c.A.pcs)}）`:''}},
+ {cat:'人と時間',k:'shiptime',t:'出荷時間（法人別・計測）',y:'ストップウォッチ',m:'「出荷時間」画面で、法人ごとの出荷作業をスタート／ストップで計った時間です。1日に何回計っても合計されます。人数を入れておくと人時に直せるので、法人ごとの手間（1人1時間で何個出せたか）を比べられます。計り忘れは手入力で追加、間違いは削除できます。',f:'出荷時間 ＝ ストップした時刻 − スタートした時刻\n計測人時 ＝ 出荷時間（h）× 人数\n個/人時（計測）＝ その法人の出荷個数 ÷ その法人の計測人時\n（日次入力で法人別の個数を入れた日だけで計算）',ex:'ヤマダデンキ 1時間30分 × 2人 ＝ 3人時、出荷 450個 → 150個/人時',w:['出荷時間','ダッシュボード','法人別'],now:c=>{const X=shipTimeStats(tmRange());return X.length?`${tmRange().label}：${X.length}社・合計 ${durJ(sum(X.map(x=>x.sec)))}`:''}},
+ {cat:'基本の数字',k:'sales',t:'売上高',m:'その日の出荷分の売上金額（円）です。人時売上高・人件費率の計算に使います。売上高を入れていない日は、売上関係の計算から外します。',w:['日次入力','ダッシュボード']},
+ {cat:'人と時間',k:'mh',t:'人時（にんじ）',y:'マンアワー',m:'「1人が1時間働いた量」を1とする作業量の単位です。3人が8時間働けば24人時。人数と時間をまとめて比べられます。',f:'正社員人時 ＝ 正社員の人数 × 1人あたり平均実働時間\nパート人時 ＝ パートの人数 × 1人あたり平均実働時間\n（設定で「合計人時をそのまま入力」にした場合は、入力した値そのもの）',ex:'正社員3人×8時間＋パート4人×6時間 ＝ 24＋24 ＝ 48人時',w:['日次入力','すべての画面']},
+ {cat:'人と時間',k:'totalmh',t:'総人時',m:'正社員とパートの人時を足した、その日の作業量の合計です。生産性の計算の分母になります。',f:'総人時 ＝ 正社員人時 ＋ パート人時',w:['すべての画面']},
+ {cat:'人と時間',k:'ptratio',t:'パート比率',m:'総人時のうち、パートさんの人時が占める割合です。',f:'パート比率 ＝ パート人時 ÷ 総人時',w:['ダッシュボード','分析']},
+ {cat:'生産性',k:'pph',t:'個数生産性',y:'個/人時',m:'1人が1時間で何個出荷できたかを表す、いちばん基本の生産性です。高いほど効率よく出荷できています。期間で見るときは、1日ごとの値の平均ではなく「合計どうし」で割ります（物量の多い日の重みが正しく反映されます）。',f:'個数生産性 ＝ 出荷個数 ÷ 総人時\n期間：Σ出荷個数 ÷ Σ総人時',ex:'1,800個 ÷ 48人時 ＝ 37.5個/人時',w:['ダッシュボード','分析','曜日別'],now:c=>c.A&&c.A.pph?`${c.rg.label}：${fmt(c.A.pph,1)}個/人時`:''},
+ {cat:'生産性',k:'iph',t:'アイテム生産性',y:'行/人時',m:'1人が1時間で何行（明細）処理できたかです。小口・多品種の出荷が多い職場では、個数生産性よりこちらのほうが実態に近くなります。',f:'アイテム生産性 ＝ 出荷アイテム数 ÷ 総人時',w:['ダッシュボード','分析']},
+ {cat:'生産性',k:'ppi',t:'1行あたり個数',y:'平均ロット',m:'1行（明細）あたり平均何個出荷しているかです。この数字が大きい日はまとめて取れるので、個数生産性が上がりやすくなります。',f:'1行あたり個数 ＝ 出荷個数 ÷ 出荷アイテム数',w:['ダッシュボード','分析']},
+ {cat:'生産性',k:'sph',t:'人時売上高',y:'にんじうりあげだか',m:'1人が1時間働いて、どれだけの売上高を出荷できたかです。金額で見た生産性で、売上に対して人が多すぎないかを判断できます。売上高を入れた日だけで計算します。',f:'人時売上高 ＝ 売上高 ÷ 総人時\n期間：Σ売上高 ÷ Σ総人時（売上高を入れた日のみ）',ex:'420万円 ÷ 30人時 ＝ 140,000円/人時',w:['ダッシュボード','分析','曜日別'],now:c=>c.A&&c.A.sph?`${c.rg.label}：${yen(c.A.sph)}/人時`:''},
+ {cat:'生産性',k:'ppn',t:'1件あたり個数',m:'運送会社ごとに、送り状1件あたり平均何個かです。小さいほど小口が多く、個数のわりに送り状の手間がかかります。',f:'1件あたり個数 ＝ その運送会社の個数 ÷ その運送会社の件数',w:['運送会社別']},
+ {cat:'お金',k:'cost',t:'人件費（概算）',m:'設定画面の「正社員の時間単価」「パートの時給」から計算した、出荷作業の人件費の目安です。実際の給与計算とは一致しません。',f:'人件費 ＝ 正社員人時 × 正社員の時間単価 ＋ パート人時 × パートの時給',w:['ダッシュボード','分析']},
+ {cat:'お金',k:'cpp',t:'1個あたり人件費',m:'商品1個を出荷するのにかかった人件費の目安です。低いほど効率的です。',f:'1個あたり人件費 ＝ 人件費 ÷ 出荷個数',w:['ダッシュボード','分析']},
+ {cat:'お金',k:'labor',t:'売上高人件費率',m:'売上高に対して、出荷作業の人件費が何％かです。低いほど効率的です。売上高を入れた日だけで計算します。',f:'売上高人件費率 ＝ 人件費 ÷ 売上高',w:['ダッシュボード','Excel出力']},
+ {cat:'お金',k:'sppc',t:'1個あたり売上',m:'出荷した商品1個あたりの平均売上金額です。',f:'1個あたり売上 ＝ 売上高 ÷ 出荷個数（売上高を入れた日のみ）',w:['ダッシュボード']},
+ {cat:'標準時間と効率',k:'std',t:'標準時間（標準人時）',y:'その日の物量なら、いつもどおりのペースで何人時かかるか',m:'過去の実績から「1行あたり何秒・1個あたり何秒・1件あたり何秒・入荷1行/1数量あたり何秒・物量に関係ない時間」を自動で割り出し、その日の物量に当てはめた「妥当な人時」です。データが8日分以上たまると計算されます。',f:'標準人時 ＝ 出荷アイテム数 × <b>a</b> ＋ 出荷個数 × <b>b</b> ＋ 出荷件数 × <b>g</b>\n　　　　　＋ 入荷アイテム数 × <b>d</b> ＋ 入荷数量 × <b>e</b> ＋ 固定時間 <b>c</b>\n\n・a〜g は全期間の実績から最小二乗法（重回帰）で推定\n・マイナスになる項目は使わず、項目の組み合わせの中で\n　「自由度調整済み決定係数」がいちばん高いものを採用\n・最後に、全期間の標準人時の合計 ＝ 実績人時の合計 になるよう補正',w:['分析','人員計画','ダッシュボード'],
+   now:c=>FIT?`今のデータ（${FIT.n}日分）：出荷1行 ${fmt(FIT.a*3600,1)}秒・出荷1個 ${fmt(FIT.b*3600,1)}秒・出荷1件 ${fmt(FIT.g*3600,1)}秒・入荷1行 ${fmt(FIT.d*3600,1)}秒・入荷1数量 ${fmt(FIT.e*3600,1)}秒・固定 ${fmt(FIT.c,1)}人時`:'データが8日分以上で計算されます'},
+ {cat:'標準時間と効率',k:'fixed',t:'物量に関係ない時間（固定時間）',m:'物量がゼロでも毎日かかる時間の推定値です。朝礼・段取り・片付け・待ち時間などが含まれます。大きいほど、作業の前後や待ち時間に改善余地があります。',f:'標準時間の式の c（人時/日）',w:['分析'],now:c=>FIT?`今のデータ：1日 ${fmt(FIT.c,1)}人時`:''},
+ {cat:'標準時間と効率',k:'eff',t:'物量補正の効率',y:'効率',m:'実績の人時が、その日の物量に見合った標準人時と比べてどうだったかです。<b>100%＝いつもどおり</b>、110%なら1割速く、90%なら1割余分に時間がかかった日です。アイテム数・個数・件数・入荷の違いを考えたうえで日どうしを公平に比べられます。',f:'効率 ＝ 標準人時 ÷ 実績の総人時\n期間：Σ標準人時 ÷ Σ実績人時',ex:'標準 30人時の物量を 27人時でこなした → 30 ÷ 27 ＝ 111%',w:['ダッシュボード','分析','曜日別','日次入力'],now:c=>c.A&&c.A.eff?`${c.rg.label}：${pct(c.A.eff)}`:''},
+ {cat:'標準時間と効率',k:'slow',t:'遅かった日',m:'物量補正の効率が90%未満の日です。メモ（トラブル・応援・入荷遅れなど）と照らし合わせて原因を探します。効率の色は、105%以上＝緑、97〜105%＝灰、90〜97%＝オレンジ、90%未満＝赤です。',f:'効率 ＜ 90%',w:['ダッシュボード','曜日別']},
+ {cat:'標準時間と効率',k:'r2',t:'当てはまりの良さ',y:'決定係数 R²',m:'標準時間の式が、実際の人時の増減をどれくらい説明できているかを100点満点で表したものです。60点未満なら、日によって作業内容が大きく違う（応援・棚卸しなど）可能性があります。',f:'当てはまりの良さ ＝ R² × 100\nR² ＝ 1 − Σ(実績人時 − 式で計算した人時)² ÷ Σ(実績人時 − 実績人時の平均)²',w:['分析'],now:c=>FIT?`今のデータ：${fmt(FIT.r2*100,0)}点`:''},
+ {cat:'標準時間と効率',k:'corr',t:'連動度',y:'相関係数',m:'物量が増えた日に人時も増え、減った日に人時も減っているか（＝物量に合わせて人を調整できているか）を −1〜1 で表します。0.75以上なら良好、0.5未満なら物量に関係なく同じ人数で回している状態です。',f:'連動度 ＝ 「標準人時（計算前は出荷個数）」と「実績人時」の相関係数',w:['ダッシュボード（改善ヒント）']},
+ {cat:'標準時間と効率',k:'inshare',t:'入荷作業の割合',m:'標準人時のうち、入荷作業の分が占める割合の推定値です。',f:'入荷作業の割合 ＝ Σ(入荷アイテム数 × d ＋ 入荷数量 × e) ÷ Σ標準人時',w:['分析','ダッシュボード（改善ヒント）']},
+ {cat:'比較と曜日',k:'prev',t:'前期間比',m:'選んでいる期間を、ひとつ前の同じ長さの期間と比べた増減率です。月を選んだときは前月、「直近30日」なら、その前の30日と比べます。▲は増加、▼は減少。色は「良くなったら緑、悪くなったら赤」です（人件費は下がると緑）。',f:'前期間比 ＝ 今の期間の値 ÷ 前の期間の値 − 1',w:['ダッシュボード','運送会社別']},
+ {cat:'比較と曜日',k:'volidx',t:'物量の重さ（指数）',m:'その曜日の物量が、期間全体の平均と比べてどれくらい重いかを、平均＝100で表します。個数だけでなくアイテム数・件数・入荷も含めた「標準人時」で比べます。',f:'物量の重さ ＝ その曜日の1日平均の標準人時 ÷ 期間全体の1日平均の標準人時 × 100\n（標準時間がまだ無いときは出荷個数で計算）',w:['曜日別']},
+ {cat:'比較と曜日',k:'mhidx',t:'人時（指数）',m:'その曜日にかけている人時が、期間全体の平均と比べてどれくらいかを、平均＝100で表します。「物量の重さ」より大きければ人が多め、小さければ人が少なめです。',f:'人時指数 ＝ その曜日の1日平均人時 ÷ 期間全体の1日平均人時 × 100',w:['曜日別']},
+ {cat:'比較と曜日',k:'need',t:'必要人時の目安・差（1日）',m:'その曜日の平均的な物量を、いつもどおりのペースでこなしたら何人時か、と実際の平均人時との差です。プラスなら人時が多め。',f:'必要人時の目安 ＝ その曜日の1日平均の標準人時\n差 ＝ その曜日の1日平均人時 − 必要人時の目安',w:['曜日別']},
+ {cat:'比較と曜日',k:'abc',t:'ABC分析（法人のランク）',y:'パレート分析',m:'法人を出荷個数の多い順に並べ、上から累積で全体の80%までをA、95%までをB、残りをCとします。少数のA法人が出荷の大半を占めることが多く、A法人の出荷予定に合わせて人員・作業順を組むと効果が大きくなります。',f:'個数の構成比 ＝ その法人の出荷個数 ÷ 法人計の出荷個数\n累積構成比 ＝ 上位からの構成比の合計\nA：累積80%まで ／ B：95%まで ／ C：それ以降',w:['法人別']},
+ {cat:'比較と曜日',k:'share',t:'構成比',m:'運送会社ごとの件数（または個数）が、全体の何％かです。',f:'構成比 ＝ その運送会社の件数 ÷ 全運送会社の件数の合計',w:['運送会社別']},
+ {cat:'人員計画',k:'needmh',t:'必要な人時',m:'予定の物量をこなすのに必要な人時です。「計算のもと」で3つの方法から選べます。',f:'標準時間：標準人時 × (1 ＋ ゆとり%)\n目標の個数生産性：出荷個数 ÷ 目標の個/人時 × (1 ＋ ゆとり%)\n期間の平均：出荷個数 ÷ 期間の平均 個/人時 × (1 ＋ ゆとり%)\n※出荷件数が空欄のときは「アイテム数 × 直近60日の 件数÷アイテム数」で推定',w:['人員計画']},
+ {cat:'人員計画',k:'needpt',t:'必要なパート人数',m:'必要な人時から正社員の分を引き、残りをパート1人あたりの実働時間で割って、切り上げた人数です。',f:'必要なパート人数 ＝ 切り上げ( (必要な人時 − 正社員の人数 × 正社員の実働) ÷ パート1人の実働 )',ex:'必要30人時、正社員2人×8h＝16人時、パート6h → (30−16)÷6 ＝ 2.3 → 3人',w:['人員計画']},
+ {cat:'人員計画',k:'planpph',t:'見込み生産性',m:'計算した人数で作業した場合の個数生産性の見込みです。',f:'見込み生産性 ＝ 予定の出荷個数 ÷ (正社員人時 ＋ パート人数 × パート1人の実働)',w:['人員計画']},
+ {cat:'人員計画',k:'excess',t:'標準より余分にかかった人時',y:'改善余地',m:'遅かった日に、標準人時を超えてかかった人時の合計です。物量に合った人員配置でこれを減らせれば、そのまま削減できる人時になります。',f:'余分な人時 ＝ Σ max(0, 実績人時 − 標準人時)\n年間換算 ＝ 余分な人時 ÷ 日数 × 250日',w:['人員計画']},
+];
+let glossCat='すべて',glossQ='';
+function renderGlossary(target){
+  const el=$('#p-glossary');const rows=data();const rg=rows.length?getRange(rows):null;const ctx={rg,cur:rg?inR(rows,rg):[],A:rg?agg(inR(rows,rg)):null};
+  const cats=['すべて',...new Set(GLOSS.map(g=>g.cat))];
+  const q=glossQ.trim().toLowerCase();
+  const list=GLOSS.filter(g=>(glossCat==='すべて'||g.cat===glossCat)&&(!q||[g.t,g.y,g.m,g.f].join(' ').toLowerCase().includes(q)));
+  const by={};list.forEach(g=>(by[g.cat]=by[g.cat]||[]).push(g));
+  el.innerHTML=`<div class="gl-top"><input id="glQ" placeholder="用語・計算式を検索（例：人時、効率、売上）" value="${esc(glossQ)}"><div class="gl-cats">${cats.map(c=>`<button class="${c===glossCat?'on':''}" data-c="${c}">${c}</button>`).join('')}</div></div>
+   ${Object.keys(by).length?Object.entries(by).map(([c,gs])=>`<div class="gl-sec"><h3>${c}</h3><div class="gl-grid">${gs.map(g=>{const nw=g.now?g.now(ctx):'';return`<div class="term" id="t-${g.k}"><h4>${g.t}${g.y?`<small>${g.y}</small>`:''}</h4><p>${g.m}</p>${g.f?`<div class="fx">${g.f.replace(/\n/g,'<br>').replace(/　/g,'&emsp;')}</div>`:''}${g.ex?`<div class="ex">${g.ex}</div>`:''}${nw?`<div class="now">${nw}</div>`:''}<div class="where">${(g.w||[]).map(x=>`<span>${x}</span>`).join('')}</div></div>`}).join('')}</div></div>`).join(''):'<div class="card empty"><h3>見つかりませんでした</h3><p>別の言葉で検索してください。</p></div>'}`;
+  const inp=$('#glQ');inp.oninput=e=>{glossQ=e.target.value;const pos=e.target.selectionStart;renderGlossary();const n=$('#glQ');n.focus();n.setSelectionRange(pos,pos)};
+  $$('.gl-cats button').forEach(b=>b.onclick=()=>{glossCat=b.dataset.c;renderGlossary()});
+  if(target){const t=document.getElementById('t-'+target);if(t){setTimeout(()=>{t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('hl');setTimeout(()=>t.classList.remove('hl'),2200)},60)}}}
+function showTerm(k){glossCat='すべて';glossQ='';go('glossary');renderGlossary(k)}
+const Q=k=>`<button class="q" title="意味と計算式" onclick="event.stopPropagation();showTerm('${k}')">?</button>`;
+
+/* ---------- 入力 ---------- */
+function modeLabels(){const t=S.settings.inputMode==='total'?'実働（合計人時）':'実働（1人平均h）';$$('.hLbl').forEach(e=>e.textContent=t)}
+function formRec(){
+  const st=S.settings,ftN=num($('#fFtN').value),ptN=num($('#fPtN').value),ftH=hours($('#fFtH').value),ptH=hours($('#fPtH').value);
+  const tot=st.inputMode==='total';
+  const car={};$$('#fCar input[data-car]').forEach(i=>{const n=i.dataset.car,v=num(i.value);if(!v)return;(car[n]=car[n]||{})[i.dataset.f]=v});
+  const prev=S.records.find(x=>x.date===$('#fDate').value);
+  if(prev&&prev.car)Object.keys(prev.car).forEach(n=>{if(!CARS().includes(n))car[n]=prev.car[n]});   // 設定から外した会社のデータは残す
+  const r={date:$('#fDate').value,items:num($('#fItems').value),pcs:num($('#fPcs').value),sales:num($('#fSales').value),inItems:num($('#fInItems').value),inQty:num($('#fInQty').value),ftN,ptN,ftMH:tot?ftH:ftN*ftH,ptMH:tot?ptH:ptN*ptH,memo:$('#fMemo').value.trim()};
+  if(Object.keys(car).length)r.car=car;
+  if(!r.pcs&&carSum(r,'pcs'))r.pcs=carSum(r,'pcs');
+  const corp={};$$('#corpRows input[data-corp]').forEach(i=>{const v=num(i.value);if(!v)return;(corp[i.dataset.corp]=corp[i.dataset.corp]||{})[i.dataset.f]=v});
+  if(prev&&prev.corp)Object.keys(prev.corp).forEach(k=>{if(!CORPS().some(c=>c.code===k))corp[k]=prev.corp[k]});   // 設定から外した法人のデータは残す
+  if(Object.keys(corp).length)r.corp=corp;
+  if(!r.items&&corpSum(r,'items'))r.items=corpSum(r,'items');
+  if(!r.pcs&&corpSum(r,'pcs'))r.pcs=corpSum(r,'pcs');
+  return r}
+/* 法人プルダウン（複数選択） */
+let selCorps=[];
+function corpVals(){const o={};$$('#corpRows input[data-corp]').forEach(i=>{(o[i.dataset.corp]=o[i.dataset.corp]||{})[i.dataset.f]=i.value});return o}
+function buildCorpRows(vals){
+  vals=vals||corpVals();const all=CORPS();selCorps=selCorps.filter(k=>all.some(c=>c.code===k)||(vals[k]&&(vals[k].items||vals[k].pcs)));
+  const order=k=>{const i=all.findIndex(c=>c.code===k);return i<0?999:i};selCorps.sort((a,b)=>order(a)-order(b));
+  $('#corpBtn').innerHTML=selCorps.length?`法人を選択 <b>${selCorps.length}社</b>`:'法人を選択（未選択）';
+  $('#corpRows').innerHTML=selCorps.map(k=>{const v=vals[k]||{};return`<div class="corp-row"><div class="nm"><code>${esc(k)}</code><span title="${esc(corpName(k))}">${esc(corpName(k))}</span><button type="button" class="x" title="外す" onclick="unselCorp('${esc(k)}')">×</button></div>
+    <label class="f">アイテム数<input type="number" min="0" inputmode="numeric" data-corp="${esc(k)}" data-f="items" value="${esc(v.items||'')}"></label>
+    <label class="f">個数<input type="number" min="0" inputmode="numeric" data-corp="${esc(k)}" data-f="pcs" value="${esc(v.pcs||'')}"></label></div>`}).join('');
+  $$('#corpRows input').forEach(i=>i.addEventListener('input',preview))}
+function unselCorp(k){const v=corpVals();selCorps=selCorps.filter(x=>x!==k);delete v[k];buildCorpRows(v);preview()}
+function corpListRender(){const q=$('#corpQ').value.trim().normalize('NFKC').toUpperCase();
+  const list=CORPS().filter(c=>!q||(c.code+' '+c.name).normalize('NFKC').toUpperCase().includes(q));
+  $('#corpList').innerHTML=list.length?list.map(c=>`<label><input type="checkbox" value="${esc(c.code)}"${selCorps.includes(c.code)?' checked':''}><code>${esc(c.code)}</code>${esc(c.name)}</label>`).join(''):'<p class="muted" style="padding:8px">該当する法人がありません（設定・データで追加できます）</p>';
+  $$('#corpList input').forEach(i=>i.onchange=()=>{const v=corpVals();if(i.checked){if(!selCorps.includes(i.value))selCorps.push(i.value)}else selCorps=selCorps.filter(x=>x!==i.value);buildCorpRows(v);preview()})}
+function corpPop(open){const p=$('#corpPop');p.classList.toggle('on',open);if(open){$('#corpQ').value='';corpListRender();setTimeout(()=>$('#corpQ').focus(),0)}}
+function buildCarForm(){
+  const el=$('#fCar');if(!el)return;const cs=CARS();el.style.display=cs.length?'':'none';
+  el.style.gridTemplateColumns=`repeat(${Math.max(1,cs.length)},1fr)`;
+  el.innerHTML=`<span class="t">運送会社別（件数・出荷個数）</span>`+cs.map((c,i)=>`<div class="cr"><div class="cn"><i style="background:${CAR_COLORS[i%CAR_COLORS.length]}"></i>${esc(c)}</div><div class="cr2">
+    <label class="f">件数<input type="number" min="0" inputmode="numeric" data-car="${esc(c)}" data-f="n"></label>
+    <label class="f">個数<input type="number" min="0" inputmode="numeric" data-car="${esc(c)}" data-f="pcs"></label></div></div>`).join('');
+  $$('#fCar input').forEach(i=>i.addEventListener('input',preview))}
+function preview(){
+  const r=formRec();data();const c=calc(r);const cp=carSum(r,'pcs'),cn=carSum(r,'n'),typed=num($('#fPcs').value);
+  const carInfo=cn||cp?`<span>件数合計 <b>${fmt(cn)}</b></span><span>運送会社の個数合計 <b>${fmt(cp)}</b>${typed&&cp&&typed!==cp?` <span class="pill w">出荷個数と ${fmt(typed-cp)} 差</span>`:''}${!typed&&cp?' <span class="pill n">出荷個数に自動で入ります</span>':''}</span>`:'';
+  const ki=corpSum(r,'items'),kp=corpSum(r,'pcs'),tI=num($('#fItems').value);
+  const corpInfo=ki||kp?`<span>法人計 <b>${fmt(ki)}</b>行・<b>${fmt(kp)}</b>個${tI&&ki&&tI!==ki?` <span class="pill w">アイテム数と ${fmt(tI-ki)} 差</span>`:''}${typed&&kp&&typed!==kp?` <span class="pill w">個数と ${fmt(typed-kp)} 差</span>`:''}${(!tI&&ki)||(!typed&&!cp&&kp)?' <span class="pill n">空欄の出荷欄に自動で入ります</span>':''}</span>`:'';
+  $('#fPrev').innerHTML=(c.mh?`<span>総人時 <b>${fmt(c.mh,2)}</b></span><span>個/人時 <b>${fmt(c.pph,1)}</b></span>${c.sph?`<span>人時売上高 <b>${yen(c.sph)}</b></span>`:''}<span>行/人時 <b>${fmt(c.iph,1)}</b></span><span>1行の個数 <b>${fmt(c.ppi,1)}</b></span>${FIT?`<span>標準人時 <b>${fmt(c.std,1)}</b></span><span>効率 ${effPill(c.eff)}</span>`:''}`:'<span>人数と実働を入れると、ここに生産性が出ます</span>')+carInfo+corpInfo}
+function fillForm(r){
+  const st=S.settings,tot=st.inputMode==='total';
+  $('#fDate').value=r?r.date:nextDate();$('#fItems').value=r?r.items:'';$('#fPcs').value=r?r.pcs:'';$('#fSales').value=r&&r.sales?r.sales:'';$('#fInItems').value=r&&r.inItems?r.inItems:'';$('#fInQty').value=r&&r.inQty?r.inQty:'';
+  $('#fFtN').value=r?r.ftN:'';$('#fPtN').value=r?r.ptN:'';
+  $('#fFtH').value=r?(tot?r.ftMH:(r.ftN?+(r.ftMH/r.ftN).toFixed(2):'')):(tot?'':st.hoursFt||'');
+  $('#fPtH').value=r?(tot?r.ptMH:(r.ptN?+(r.ptMH/r.ptN).toFixed(2):'')):(tot?'':st.hoursPt||'');
+  $$('#fCar input[data-car]').forEach(i=>{const v=r&&r.car&&r.car[i.dataset.car]&&r.car[i.dataset.car][i.dataset.f];i.value=v||''});
+  if(r){const k=Object.keys(r.corp||{});selCorps=k.length?k:(st.lastCorps||[]).slice();buildCorpRows(r.corp||{})}else{selCorps=(st.lastCorps||[]).slice();buildCorpRows({})}
+  $('#fMemo').value=r?r.memo||'':'';preview()}
+function nextDate(){const t=toDS(new Date());return S.records.some(r=>r.date===t)?addDays(t,1):t}
+function upsert(r,ask){const i=S.records.findIndex(x=>x.date===r.date);if(i>=0){if(ask&&!confirm(`${r.date} はすでに入力済みです。上書きしますか？`))return false;S.records[i]=r}else S.records.push(r);return true}
+function renderRecords(){
+  const ms=months(S.records),sel=$('#recMonth');
+  sel.innerHTML='<option value="">すべて</option>'+ms.map(m=>`<option value="${m}">${+m.slice(0,4)}年${+m.slice(5)}月</option>`).join('');
+  if(![...sel.options].some(o=>o.value===state.recMonth))state.recMonth=ms[0]||'';sel.value=state.recMonth;
+  data();const list=S.records.filter(r=>!state.recMonth||r.date.startsWith(state.recMonth)).map(calc).sort((a,b)=>a.date<b.date?1:-1);
+  $('#recCount').textContent=`全${S.records.length}日分`;
+  $('#recTbl').innerHTML=`<tr><th class="l">日付</th><th>出荷行</th><th>出荷個数</th><th>入荷行</th><th>入荷数量</th><th>出荷件数</th><th>法人</th><th>正社員</th><th>正社員人時</th><th>パート</th><th>パート人時</th><th>総人時</th><th>個/人時</th><th>売上高</th><th>人時売上高</th><th>行/人時</th><th>効率</th><th class="l">メモ</th><th></th></tr>`+
+   (list.length?list.map(r=>`<tr><td class="l">${r.date.replace(/-/g,'/')}(${WD[wd(r.date)]})</td><td>${fmt(r.items)}</td><td>${fmt(r.pcs)}</td><td>${r.inItems?fmt(r.inItems):'-'}</td><td>${r.inQty?fmt(r.inQty):'-'}</td><td title="${esc(CARS().map(c=>`${c}: ${fmt((r.car&&r.car[c]&&r.car[c].n)||0)}件 / ${fmt((r.car&&r.car[c]&&r.car[c].pcs)||0)}個`).join('\n'))}">${r.cnt?fmt(r.cnt):'-'}</td><td title="${esc(Object.entries(r.corp||{}).map(([k,v])=>`${k} ${corpName(k)}: ${fmt(v.items||0)}行 / ${fmt(v.pcs||0)}個`).join('\n'))}">${r.corp&&Object.keys(r.corp).length?Object.keys(r.corp).length+'社':'-'}</td><td>${fmt(r.ftN,1)}人</td><td>${fmt(r.ftMH,1)}</td><td>${fmt(r.ptN,1)}人</td><td>${fmt(r.ptMH,1)}</td><td>${fmt(r.mh,1)}</td><td><b>${r.mh?fmt(r.pph,1):'-'}</b></td><td>${r.sales?yen(r.sales):'-'}</td><td>${r.sph?yen(r.sph):'-'}</td><td>${r.mh?fmt(r.iph,1):'-'}</td><td>${FIT&&r.mh?effPill(r.eff):'-'}</td><td class="l" style="max-width:220px;overflow:hidden;text-overflow:ellipsis">${esc(r.memo)}</td>
+   <td><button class="btn sm" onclick="editRec('${r.date}')">編集</button> <button class="btn sm danger" onclick="delRec('${r.date}')">削除</button></td></tr>`).join(''):'<tr><td colspan="19" class="l muted">データがありません</td></tr>')}
+function editRec(d){const r=S.records.find(x=>x.date===d);fillForm(r);window.scrollTo({top:0,behavior:'smooth'});$('#fItems').focus()}
+function delRec(d){if(!confirm(`${d} のデータを削除しますか？`))return;S.records=S.records.filter(x=>x.date!==d);save();refresh();toast('削除しました')}
+
+/* 取り込み */
+function parseTable(aoa,mode){
+  aoa=aoa.filter(r=>r&&r.some(c=>String(c??'').trim()!==''));if(!aoa.length)return{recs:[],err:'データがありません'};
+  let hi=-1,map=null;
+  for(let i=0;i<Math.min(aoa.length,10);i++){const m=headMap(aoa[i]);if(m.date!=null&&(m.pcs!=null||m.items!=null)){hi=i;map=m;break}}
+  if(!map){map=Math.max(...aoa.map(r=>r.length))>=9?{date:0,items:1,pcs:2,inItems:3,inQty:4,ftN:5,ftH:6,ptN:7,ptH:8,memo:9}:{date:0,items:1,pcs:2,ftN:3,ftH:4,ptN:5,ptH:6,memo:7};hi=-1}
+  const recs=[],bad=[];
+  for(let i=hi+1;i<aoa.length;i++){const r=aoa[i],g=k=>map[k]!=null?r[map[k]]:'';const d=parseDate(g('date'));if(!d){bad.push(i+1);continue}
+    const ftN=num(g('ftN')),ptN=num(g('ptN')),ftH=hours(g('ftH')),ptH=hours(g('ptH'));
+    const rec={date:d,items:num(g('items')),pcs:num(g('pcs')),sales:num(g('sales')),inItems:num(g('inItems')),inQty:num(g('inQty')),ftN,ptN,ftMH:mode==='total'?ftH:ftN*ftH,ptMH:mode==='total'?ptH:ptN*ptH,memo:String(g('memo')||'').trim()};
+    if(map.car){const car={};Object.entries(map.car).forEach(([n,o])=>{const v={};if(o.n!=null&&num(r[o.n]))v.n=num(r[o.n]);if(o.pcs!=null&&num(r[o.pcs]))v.pcs=num(r[o.pcs]);if(Object.keys(v).length)car[n]=v});if(Object.keys(car).length)rec.car=car}
+    if(!rec.pcs&&carSum(rec,'pcs'))rec.pcs=carSum(rec,'pcs');
+    if(map.corp){const corp={};Object.entries(map.corp).forEach(([k,o])=>{const v={};if(o.items!=null&&num(r[o.items]))v.items=num(r[o.items]);if(o.pcs!=null&&num(r[o.pcs]))v.pcs=num(r[o.pcs]);if(Object.keys(v).length)corp[k]=v});if(Object.keys(corp).length)rec.corp=corp}
+    if(!rec.items&&corpSum(rec,'items'))rec.items=corpSum(rec,'items');
+    if(!rec.pcs&&corpSum(rec,'pcs'))rec.pcs=corpSum(rec,'pcs');
+    recs.push(rec)}
+  return{recs,bad,header:hi>=0}}
+function headMap(row){
+  const m={};(row||[]).forEach((c,i)=>{const s=String(c??'').replace(/\s/g,'');if(!s)return;
+    if(m.date==null&&/日付|年月日|^日$|date/i.test(s))m.date=i;
+    else if(corpOfHeader(s)){const k=corpOfHeader(s);m.corp=m.corp||{};const o=m.corp[k]=m.corp[k]||{};if(/アイテム|行|品目|SKU|明細/i.test(s)){if(o.items==null)o.items=i}else if(o.pcs==null)o.pcs=i}
+    else if(/売上|金額|売価/.test(s)&&!/人時/.test(s)){if(m.sales==null)m.sales=i}
+    else if(carOfHeader(s)){const c=carOfHeader(s);m.car=m.car||{};const o=m.car[c]=m.car[c]||{};if(/件|口|送り状|伝票/.test(s)){if(o.n==null)o.n=i}else if(o.pcs==null)o.pcs=i}
+    else if(/入荷|入庫|仕入/.test(s)){if(/アイテム|行|品目|SKU|明細/i.test(s)){if(m.inItems==null)m.inItems=i}else if(m.inQty==null)m.inQty=i}
+    else if(/正社員|社員/.test(s)&&/人数|人$/.test(s)&&m.ftN==null)m.ftN=i;
+    else if(/正社員|社員/.test(s)&&/時間|実働|人時|h/i.test(s)&&m.ftH==null)m.ftH=i;
+    else if(/パート|アルバイト|PA/i.test(s)&&/人数|人$/.test(s)&&m.ptN==null)m.ptN=i;
+    else if(/パート|アルバイト|PA/i.test(s)&&/時間|実働|人時|h/i.test(s)&&m.ptH==null)m.ptH=i;
+    else if(/アイテム|行数|品目|SKU|明細/i.test(s)&&m.items==null)m.items=i;
+    else if(/個数|数量|ピース|pcs|出荷数/i.test(s)&&m.pcs==null)m.pcs=i;
+    else if(/メモ|備考/.test(s)&&m.memo==null)m.memo=i});return m}
+function applyImport(res){
+  if(!res.recs.length){$('#impMsg').textContent='取り込める行がありませんでした（日付の列を確認してください）';return}
+  const dup=res.recs.filter(r=>S.records.some(x=>x.date===r.date)).length;
+  if(dup&&!confirm(`${res.recs.length}日分のうち ${dup}日分はすでに入力済みです。上書きしますか？\n（キャンセルすると新しい日付だけ取り込みます）`)){res.recs=res.recs.filter(r=>!S.records.some(x=>x.date===r.date))}
+  res.recs.forEach(r=>upsert(r,false));save();refresh();
+  $('#impMsg').textContent=`${res.recs.length}日分を取り込みました${res.bad.length?`（日付が読めない ${res.bad.length}行は飛ばしました）`:''}${res.header?'':'（見出しが見つからないため、ひな形の列順で読みました）'}`;toast('取り込みました')}
+
+/* ---------- 人員計画 ---------- */
+function planInit(){const st=S.settings;if(!$('#pDate').value)$('#pDate').value=addDays(toDS(new Date()),1);
+  if($('#pFtH').value==='')$('#pFtH').value=st.hoursFt||8;if($('#pPtH').value==='')$('#pPtH').value=st.hoursPt||6;
+  if($('#pFtN').value===''){const rows=allRows().slice(-20);$('#pFtN').value=rows.length?Math.round(mean(rows.map(r=>r.ftN||0))):''}
+  if(!FIT&&$('#pBase').value==='std')$('#pBase').value=S.settings.targetPcs>0?'target':'avg'}
+function wdAvg(d){const rows=data().slice(-120).filter(r=>wd(r.date)===wd(d));const src=rows.length?rows:data().slice(-30);return{items:Math.round(mean(src.map(r=>r.items))),pcs:Math.round(mean(src.map(r=>r.pcs))),inItems:Math.round(mean(src.map(r=>r.inItems||0))),inQty:Math.round(mean(src.map(r=>r.inQty||0))),cnt:Math.round(mean(src.map(r=>r.cnt||0))),n:rows.length}}
+function estCnt(items){const v=data().slice(-60).filter(r=>r.cnt>0&&r.items>0);if(!v.length)return 0;return Math.round(items*sum(v.map(r=>r.cnt))/sum(v.map(r=>r.items)))}
+function needMH(items,pcs,inI=0,inQ=0,cnt=null){
+  const b=$('#pBase').value,rows=data(),st=S.settings;
+  if(b==='std'&&FIT)return{mh:stdOf(items,pcs,inI,inQ,cnt==null?estCnt(items):cnt),how:'標準時間'};
+  if(b==='target'&&st.targetPcs>0)return{mh:pcs/st.targetPcs,how:`目標 ${fmt(st.targetPcs,1)}個/人時`};
+  const rg=getRange(rows),A=agg(inR(rows,rg));return{mh:A.pph?pcs/A.pph:0,how:`${rg?rg.label:''}平均 ${fmt(A.pph,1)}個/人時`}}
+function staff(items,pcs,inI=0,inQ=0,cnt=null){
+  const buf=1+num($('#pBuf').value)/100,ftN=num($('#pFtN').value),ftH=num($('#pFtH').value),ptH=num($('#pPtH').value),st=S.settings;
+  const n=needMH(items,pcs,inI,inQ,cnt),mh=n.mh*buf,ftMH=ftN*ftH,rem=Math.max(0,mh-ftMH),ptN=ptH?rem/ptH:0,ptNc=Math.ceil(ptN-1e-9);
+  const planMH=ftMH+ptNc*ptH;
+  return{mh,ftMH,rem,ptN,ptNc,ptH,planMH,over:ftMH>mh?ftMH-mh:0,cost:ftMH*(st.wageFt||0)+ptNc*ptH*(st.wagePt||0),pph:planMH?pcs/planMH:0,how:n.how}}
+function renderPlan(){
+  data();planInit();const items=num($('#pItems').value),pcs=num($('#pPcs').value),inI=num($('#pInItems').value),inQ=num($('#pInQty').value),st=S.settings;
+  if(!allRows().length){$('#pRes').innerHTML='<p class="muted">実績データが入ると計算できます。</p>';$('#pTable').innerHTML='';$('#pEffect').innerHTML='';return}
+  if(!pcs){$('#pRes').innerHTML='<p class="muted">予定の個数（とアイテム数）を入れるか「その曜日の平均物量を入れる」を押してください。</p>'}
+  else{const cntIn=$('#pCnt').value===''?null:num($('#pCnt').value),cntU=cntIn==null?estCnt(items):cntIn;const s=staff(items,pcs,inI,inQ,cntU);
+    $('#pRes').innerHTML=`<div class="res">
+      <div class="hl"><div class="l">必要な人時（${esc(s.how)}）</div><div class="v">${fmt(s.mh,1)}<small>人時</small></div></div>
+      <div><div class="l">正社員でまかなえる人時</div><div class="v">${fmt(s.ftMH,1)}<small>人時</small></div></div>
+      <div class="hl"><div class="l">必要なパート（${fmt(s.ptH,2)}h勤務）</div><div class="v">${s.ptNc}<small>人（計算上 ${fmt(s.ptN,1)}人）</small></div></div>
+      <div><div class="l">見込み生産性／人件費</div><div class="v">${fmt(s.pph,1)}<small>個/人時 ${st.wageFt||st.wagePt?'／'+yen(s.cost):''}</small></div></div></div>
+      ${s.over>0.5?`<div class="hint warn" style="margin-top:12px"><span class="ico">!</span><div><b>正社員だけで ${fmt(s.over,1)}人時 余ります</b><p>パートは不要な見込みです。正社員の早上がり・他作業（棚卸し・ロケーション整理・入荷応援）を予定に入れておくと、ムダな待ち時間を防げます。</p></div></div>`:''}
+      ${items&&FIT&&$('#pBase').value==='std'?`<p class="muted" style="margin-top:10px">内訳：出荷 ${fmt(items)}行 × ${fmt(FIT.a*3600,1)}秒 ＋ ${fmt(pcs)}個 × ${fmt(FIT.b*3600,1)}秒${FIT.g?` ＋ ${fmt(cntU)}件${cntIn==null?'（アイテム数からの推定）':''} × ${fmt(FIT.g*3600,1)}秒`:''}${FIT.d||FIT.e?` ＋ 入荷 ${fmt(inI)}行 × ${fmt(FIT.d*3600,1)}秒 ＋ ${fmt(inQ)} × ${fmt(FIT.e*3600,1)}秒（入荷分 ${fmt(FIT.d*inI+FIT.e*inQ,1)}人時）`:''} ＋ 固定 ${fmt(FIT.c,1)}人時${num($('#pBuf').value)?` ＋ ゆとり${num($('#pBuf').value)}%`:''}</p>`:''}`}
+  // 早見表
+  const rows=data(),A=agg(rows.slice(-60));const ppi=A.ppi||1;
+  const levels=[0.6,0.7,0.8,0.9,1,1.1,1.2,1.3,1.5].map(k=>{const p=Math.round(A.avgPcs*k/10)*10,it=Math.round(p/ppi);return{k,p,it,s:staff(it,p,A.avgInItems||0,A.avgInQty||0)}});
+  $('#pTable').innerHTML=`<p class="muted">直近60日の平均（1日 ${fmt(A.avgPcs)}個・1行 ${fmt(ppi,1)}個）を100%として、出荷の物量が増減したときの目安です。${A.inQty?`入荷は平均（${fmt(A.avgInItems)}行・${fmt(A.avgInQty)}）のまま計算しています。`:''}印刷して出荷場に貼る使い方もできます。</p>
+   <div class="tbl" style="max-height:none"><table><tr><th class="l">物量</th><th>個数</th><th>アイテム</th><th>必要人時</th><th>正社員分</th><th>パート必要人数</th><th>見込み 個/人時</th></tr>
+   ${levels.map(l=>`<tr${l.k===1?' style="background:#eef5fd;font-weight:600"':''}><td class="l">平均の${fmt(l.k*100)}%</td><td>${fmt(l.p)}</td><td>${fmt(l.it)}</td><td>${fmt(l.s.mh,1)}</td><td>${fmt(l.s.ftMH,1)}</td><td><b>${l.s.ptNc}人</b></td><td>${fmt(l.s.pph,1)}</td></tr>`).join('')}</table></div>`;
+  // 効果
+  const rg=getRange(rows),cur=inR(rows,rg),C2=agg(cur);let eh='<h2>改善したときの効果 <span class="note">'+(rg?rg.label:'')+'の実績をもとに試算</span></h2>';
+  if(FIT){const ex=sum(cur.map(r=>Math.max(0,r.mh-r.std)));
+    eh+=`<div class="res"><div><div class="l">標準より余分にかかった人時（合計）</div><div class="v">${fmt(ex,1)}<small>人時</small></div></div>
+      <div><div class="l">パート換算の金額</div><div class="v">${st.wagePt?yen(ex*st.wagePt):'-'}</div></div>
+      <div><div class="l">遅い日が「いつもどおり」になった場合の生産性</div><div class="v">${fmt(C2.pcs/(C2.mh-ex),1)}<small>個/人時</small></div></div>
+      <div><div class="l">年間に直すと（概算）</div><div class="v">${fmt(ex/C2.days*250,0)}<small>人時</small></div></div></div>
+      <p class="muted">遅かった日（標準より多くかかった日）を、物量に合った人員配置で「いつもどおり」に戻せた場合の試算です。年間は稼働250日で換算。</p>`}
+  else eh+='<p class="muted">8日分以上のデータで表示します。</p>';
+  $('#pEffect').innerHTML=eh}
+
+/* ---------- 設定 ---------- */
+function renderSettings(){const s=S.settings;$('#sSite').value=s.site||'';$('#sMode').value=s.inputMode;$('#sTgtP').value=s.targetPcs||'';$('#sTgtI').value=s.targetItems||'';$('#sTgtS').value=s.targetSales||'';$('#sWFt').value=s.wageFt||'';$('#sWPt').value=s.wagePt||'';$('#sHFt').value=s.hoursFt||'';$('#sHPt').value=s.hoursPt||'';$('#sCar').value=(s.carriers||[]).join('\n');$('#sCorp').value=(s.corps||[]).map(c=>c.code===c.name?c.name:`${c.code} ${c.name}`).join('\n')}
+function exportXls(){
+  if(!window.XLSX)return alert('Excel機能の読み込みに失敗しました（インターネット接続を確認してください）');
+  const rows=data();if(!rows.length)return alert('データがありません');
+  const d=[['日付','曜日','出荷アイテム数','出荷個数','入荷アイテム数','入荷数量','正社員人数','正社員人時','パート人数','パート人時','総人時','個/人時','売上高','人時売上高','行/人時','1行あたり個数','標準人時','効率','人件費(概算)','出荷件数(合計)',...CARS().flatMap(c=>[c+' 件数',c+' 個数']),...usedCorps(rows).flatMap(k=>[`${k} ${corpName(k)} アイテム数`,`${k} ${corpName(k)} 個数`]),'メモ']].concat(rows.map(r=>[r.date.replace(/-/g,'/'),WD[wd(r.date)],r.items,r.pcs,r.inItems||0,r.inQty||0,r.ftN,+r.ftMH.toFixed(2),r.ptN,+r.ptMH.toFixed(2),+r.mh.toFixed(2),+r.pph.toFixed(2),r.sales||'',r.sph?Math.round(r.sph):'',+r.iph.toFixed(2),+r.ppi.toFixed(2),FIT?+r.std.toFixed(2):'',FIT?+r.eff.toFixed(3):'',Math.round(r.cost),r.cnt||0,...CARS().flatMap(c=>{const v=(r.car&&r.car[c])||{};return[v.n||0,v.pcs||0]}),...usedCorps(rows).flatMap(k=>{const v=(r.corp&&r.corp[k])||{};return[v.items||'',v.pcs||'']}),r.memo||'']));
+  const m=[['月','日数','出荷アイテム数','出荷個数','入荷アイテム数','入荷数量','総人時','個/人時','売上高','人時売上高','売上高人件費率','行/人時','1行あたり個数','効率','パート比率','人件費/個']].concat(months(rows).reverse().map(mm=>{const a=agg(rows.filter(r=>r.date.startsWith(mm)));return[mm.replace('-','/'),a.days,a.items,a.pcs,a.inItems,a.inQty,+a.mh.toFixed(1),+a.pph.toFixed(2),a.sales||'',a.sph?Math.round(a.sph):'',a.laborRatio?+a.laborRatio.toFixed(4):'',+a.iph.toFixed(2),+a.ppi.toFixed(2),FIT?+a.eff.toFixed(3):'',+a.ptRatio.toFixed(3),a.cpp?+a.cpp.toFixed(2):'']}));
+  const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(d),'日次データ');XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet(m),'月別集計');
+  const uc=usedCorps(rows);if(uc.length){const tp=sum(uc.map(k=>corpAgg(rows,k).pcs));
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['コード','法人名','出荷日数','アイテム数','個数','個数の構成比','1日平均個数(全稼働日)','1行あたり個数']].concat(uc.map(k=>({k,a:corpAgg(rows,k)})).sort((p,q)=>q.a.pcs-p.a.pcs).map(x=>[x.k,corpName(x.k),x.a.used,x.a.items,x.a.pcs,tp?+(x.a.pcs/tp).toFixed(4):'',+x.a.avgP.toFixed(1),x.a.ppi?+x.a.ppi.toFixed(2):'']))),'法人別集計');
+    const ms=months(rows).reverse();XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['コード','法人名',...ms.map(m=>m.replace('-','/')+' 個数')]].concat(uc.map(k=>[k,corpName(k),...ms.map(m=>corpAgg(rows.filter(r=>r.date.startsWith(m)),k).pcs)]))),'法人別_月別個数')}
+  if(TIMES().length){const tl=[...TIMES()].sort((a,b)=>a.start-b.start);XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['日付','曜日','法人コード','法人名','開始','終了','時間(分)','人数','人時','手入力']].concat(tl.map(t=>[t.date.replace(/-/g,'/'),WD[wd(t.date)],t.code,corpName(t.code),hmOf(t.start),hmOf(t.end),+(tsec(t)/60).toFixed(1),t.n||1,+(tsec(t)*(t.n||1)/3600).toFixed(3),t.manual?'○':'']))),'出荷時間ログ');
+    const ds=TIMES().map(t=>t.date).sort(),X=shipTimeStats({from:ds[0],to:ds[ds.length-1]});
+    XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['法人コード','法人名','計測日数','回数','合計時間(h)','合計人時','1日平均(分)','1回平均(分)','出荷個数(計測日)','個/人時(計測)','行/人時(計測)']].concat(X.map(x=>[x.k,x.n,x.days,x.cnt,+(x.sec/3600).toFixed(2),+x.mh.toFixed(2),+(x.avgSec/60).toFixed(1),+(x.perRun/60).toFixed(1),x.pcs,x.pph?+x.pph.toFixed(1):'',x.iph?+x.iph.toFixed(1):'']))),'出荷時間_法人別')}
+  if(FIT)XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['項目','値'],['出荷1アイテムあたり(秒)',+(FIT.a*3600).toFixed(1)],['出荷1個あたり(秒)',+(FIT.b*3600).toFixed(1)],['出荷1件あたり(秒)',+(FIT.g*3600).toFixed(1)],['入荷1アイテムあたり(秒)',+(FIT.d*3600).toFixed(1)],['入荷1数量あたり(秒)',+(FIT.e*3600).toFixed(1)],['固定(人時/日)',+FIT.c.toFixed(2)],['当てはまり(R²)',+FIT.r2.toFixed(3)],['データ日数',FIT.n]]),'標準時間');
+  XLSX.writeFile(wb,`出荷生産性_${toDS(new Date()).replace(/-/g,'')}.xlsx`)}
+function loadSample(){
+  if(CLOUD)return alert('共有版ではサンプルデータは入れられません（全員のデータが置き換わるため）。試すときはPCのファイル版を使ってください。');
+  if(S.records.length&&!confirm('サンプルデータを入れると、今のデータは消えます。先にバックアップを保存しましたか？\n続けますか？'))return;
+  let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646};
+  const recs=[],times=[],end=toDS(new Date());const wf={1:1.25,2:1.05,3:0.95,4:1.0,5:1.15,6:0.7};
+  for(let i=84;i>=1;i--){const d=addDays(end,-i),w=wd(d);if(!wf[w])continue;
+    const items=Math.round((420+rnd()*160)*wf[w]),ppi=3.5+rnd()*4.5,pcs=Math.round(items*ppi);
+    const inItems=Math.round(({1:90,4:110}[w]||45)*(0.6+rnd()*0.8)),inQty=Math.round(inItems*(15+rnd()*30));
+    const share=[0.45+(w===1?0.1:0),0.2,0.35-(w===1?0.1:0)],car={};let cnt=0,left=pcs;
+    CARS().slice(0,3).forEach((c,ci)=>{const nn=Math.round(items*0.35*share[ci]*(0.8+rnd()*0.4));const pp=ci===2?left:Math.round(pcs*share[ci]*(ci===1?1.8:1)*(0.9+rnd()*0.2));left-=pp;car[c]={n:nn,pcs:Math.max(0,pp)};cnt+=nn});
+    const trueH=items*55/3600+pcs*12/3600+cnt*60/3600+inItems*60/3600+inQty*1.5/3600+4;let slow=w===2?1.12:1;if(rnd()<0.12)slow*=1.18;
+    const ftN=w===6?1:2,ftMH=ftN*8;const target=Math.max(trueH*slow*(0.94+rnd()*0.12),ftMH+4);
+    const ptN=Math.max(1,Math.round((target-ftMH)/6));const ptMH=Math.round((target-ftMH)*2)/2;
+    const corp={};let li=items,lp=pcs;   // 法人別（コード, 比率, 1行あたり個数の倍率, 出荷のある確率）
+    [['316',.22,1,1],['138',.16,1.1,1],['119',.13,1,1],['273',.12,1.7,w===1||w===4?1:.3],['105',.09,1.3,1],['287',.07,.8,1],['111',.06,.8,.9],['391',.04,1.2,.6],['240',.04,1.2,.6],['427',.03,.4,1],['446',.03,.9,.5]].forEach(([k,sh,pi,pr])=>{if(rnd()>pr)return;
+      const it=Math.min(li,Math.round(items*sh*(0.75+rnd()*0.5))),pc=Math.min(lp,Math.round(it*ppi*pi*(0.85+rnd()*0.3)));if(!it&&!pc)return;corp[k]={items:it,pcs:pc};li-=it;lp-=pc});
+    {const t0=new Date(d+'T08:30').getTime(),sp={427:1.8,273:0.7,105:0.85,287:1.2,111:1.2};   // 出荷時間（法人ごとに手間を変える・並行作業）
+      Object.entries(corp).forEach(([k,v])=>{const n=v.pcs>500?3:v.pcs>200?2:1,sec=Math.round(((v.items||0)*38+(v.pcs||0)*7+240)*2.5*(sp[k]||1)*(0.85+rnd()*0.3)/n),st=t0+Math.round(rnd()*4*3600)*1000;times.push({id:d+k,date:d,code:k,start:st,end:st+sec*1000,n})})}
+    recs.push({date:d,items,pcs,sales:Math.round(pcs*(1100+rnd()*500)/100)*100,inItems,inQty,car,corp,ftN,ptN,ftMH,ptMH,memo:slow>1.15?['入荷遅れで待ち','新人パート2名','システム停止30分','欠品確認に時間'][Math.floor(rnd()*4)]:''})}
+  S.records=recs;S.times=times;S.running={};S.settings.targetPcs=S.settings.targetPcs||120;S.settings.targetSales=S.settings.targetSales||150000;save();state.period='d30';refresh();go('dash');toast('サンプルデータを入れました')}
+
+/* ---------- 画面切替 ---------- */
+const titles={dash:'ダッシュボード',input:'日次入力',timer:'出荷時間',analysis:'分析',weekday:'曜日別',carrier:'運送会社別',corp:'法人別',glossary:'用語・計算式',plan:'人員計画',settings:'設定・データ'};
+function go(p){state.page=p;$$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));$$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));$('#ttl').textContent=titles[p];$('#eyebrow').textContent=EYEBROW[p];
+  $('#period').style.visibility=(p==='dash'||p==='analysis'||p==='weekday'||p==='carrier'||p==='corp'||p==='timer'||p==='plan')?'visible':'hidden';render();window.scrollTo(0,0)}
+function render(){const p=state.page;if(p==='dash')renderDash();else if(p==='analysis')renderAnalysis();else if(p==='weekday')renderWeekday();else if(p==='carrier')renderCarrier();else if(p==='corp')renderCorp();else if(p==='timer')renderTimer();else if(p==='glossary')renderGlossary();else if(p==='input'){renderRecords();preview()}else if(p==='plan')renderPlan();else renderSettings()}
+function refresh(){$('#siteName').textContent=S.settings.site||'商品管理（出荷）';buildPeriod();modeLabels();render()}
+
+/* ---------- イベント ---------- */
+$('#ver').textContent=VER;
+$$('.nav button').forEach(b=>b.querySelector('.ic').innerHTML=`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${ICON[b.dataset.p]}</svg>`);
+{const t=new Date();$('#today').textContent=`${t.getFullYear()}.${String(t.getMonth()+1).padStart(2,'0')}.${String(t.getDate()).padStart(2,'0')} (${WD[t.getDay()]})`}
+$$('.nav button').forEach(b=>b.onclick=()=>{$('#app').classList.remove('navOpen');go(b.dataset.p)});
+$('#menuBtn').onclick=()=>$('#app').classList.toggle('navOpen');$('#scrim').onclick=()=>$('#app').classList.remove('navOpen');
+$('#period').onchange=e=>{state.period=e.target.value;try{localStorage.setItem(KEY+'.period',state.period)}catch(x){}render()};
+['#fItems','#fPcs','#fSales','#fInItems','#fInQty','#fFtN','#fFtH','#fPtN','#fPtH'].forEach(s=>$(s).addEventListener('input',preview));
+$('#fClear').onclick=()=>fillForm(null);
+$('#corpBtn').onclick=e=>{e.stopPropagation();corpPop(!$('#corpPop').classList.contains('on'))};
+$('#corpPop').onclick=e=>e.stopPropagation();
+$('#corpQ').oninput=corpListRender;
+$('#corpQ').onkeydown=e=>{if(e.key==='Escape'||e.key==='Enter'){e.preventDefault();corpPop(false)}};
+$('#corpOk').onclick=()=>corpPop(false);
+$('#corpAll').onclick=()=>{const v=corpVals();$$('#corpList input').forEach(i=>{if(!selCorps.includes(i.value))selCorps.push(i.value)});buildCorpRows(v);corpListRender();preview()};
+$('#corpNone').onclick=()=>{const v=corpVals();const has=selCorps.filter(k=>v[k]&&(v[k].items||v[k].pcs));if(has.length&&!confirm(`入力済みの ${has.length}社 の数字も消えます。よろしいですか？`))return;selCorps=[];buildCorpRows({});corpListRender();preview()};
+document.addEventListener('click',()=>corpPop(false));
+$('#fSave').onclick=()=>{const r=formRec();if(!r.date)return alert('日付を入れてください');if(!r.pcs&&!r.items)return alert('アイテム数か個数を入れてください');if(!(r.ftMH+r.ptMH))return alert('人数と実働時間を入れてください');
+  if(!upsert(r,true))return;S.settings.lastCorps=selCorps.slice();save();refresh();fillForm(null);toast(`${r.date} を保存しました`)};
+$('#recMonth').onchange=e=>{state.recMonth=e.target.value;renderRecords()};
+$('#impMode').value=S.settings.inputMode;
+$('#pasteBtn').onclick=()=>{const t=$('#pasteBox').value;if(!t.trim())return;const aoa=t.split(/\r?\n/).map(l=>l.split('\t'));applyImport(parseTable(aoa,$('#impMode').value));$('#pasteBox').value=''};
+$('#xlsFile').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;if(!window.XLSX)return alert('Excel機能の読み込みに失敗しました');
+  try{const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});let best=null;
+    for(const n of wb.SheetNames){const aoa=XLSX.utils.sheet_to_json(wb.Sheets[n],{header:1,raw:true,defval:''});const r=parseTable(aoa,$('#impMode').value);if(!best||r.recs.length>best.recs.length)best=r}
+    applyImport(best)}catch(err){alert('読み込めませんでした：'+err.message)}};
+$('#tmplBtn').onclick=()=>{if(!window.XLSX)return alert('Excel機能の読み込みに失敗しました');const cs=CARS(),ks=CORPS();const ws=XLSX.utils.aoa_to_sheet([['日付','出荷アイテム数','出荷個数','売上高','入荷アイテム数','入荷数量','正社員人数','正社員実働','パート人数','パート実働',...cs.flatMap(c=>[c+' 件数',c+' 個数']),...ks.flatMap(c=>[`${c.code} ${c.name} アイテム数`,`${c.code} ${c.name} 個数`]),'メモ'],[toDS(new Date()).replace(/-/g,'/'),300,1800,3500000,60,2400,3,8,4,6,...cs.flatMap(()=>['','']),...ks.flatMap(()=>['','']),'']]);ws['!cols']=[{wch:12},{wch:13},{wch:10},{wch:12},{wch:13},{wch:10},{wch:10},{wch:10},{wch:10},{wch:10},...cs.flatMap(()=>[{wch:16},{wch:16}]),...ks.flatMap(()=>[{wch:24},{wch:22}]),{wch:30}];const wb=XLSX.utils.book_new();XLSX.utils.book_append_sheet(wb,ws,'入力');XLSX.writeFile(wb,'出荷生産性_入力ひな形.xlsx')};
+['#pItems','#pPcs','#pInItems','#pInQty','#pCnt','#pFtN','#pFtH','#pPtH','#pBuf','#pBase','#pDate'].forEach(s=>$(s).addEventListener('input',renderPlan));
+$('#pAvg').onclick=()=>{const d=$('#pDate').value||addDays(toDS(new Date()),1);const a=wdAvg(d);$('#pItems').value=a.items||'';$('#pPcs').value=a.pcs||'';$('#pInItems').value=a.inItems||'';$('#pInQty').value=a.inQty||'';$('#pCnt').value=a.cnt||'';renderPlan();toast(a.n?`${WD[wd(d)]}曜日 ${a.n}日分の平均を入れました`:'直近30日の平均を入れました')};
+$('#sSave').onclick=()=>{const s=S.settings;s.site=$('#sSite').value.trim();s.inputMode=$('#sMode').value;s.targetPcs=num($('#sTgtP').value);s.targetItems=num($('#sTgtI').value);s.targetSales=num($('#sTgtS').value);s.wageFt=num($('#sWFt').value);s.wagePt=num($('#sWPt').value);s.hoursFt=num($('#sHFt').value);s.hoursPt=num($('#sHPt').value);s.carriers=[...new Set($('#sCar').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean))];buildCarForm();s.corps=parseCorps($('#sCorp').value);s.lastCorps=(s.lastCorps||[]).filter(k=>s.corps.some(c=>c.code===k));buildCorpRows();$('#impMode').value=s.inputMode;save();refresh();toast('設定を保存しました')};
+$('#expXls').onclick=exportXls;
+$('#bkSave').onclick=()=>download(`出荷生産性_バックアップ_${toDS(new Date()).replace(/-/g,'')}.json`,new Blob([JSON.stringify(S,null,1)],{type:'application/json'}));
+$('#bkLoad').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;try{const o=JSON.parse(await f.text());if(!Array.isArray(o.records))throw new Error('形式が違います');if(!confirm(`${o.records.length}日分のデータで置き換えます。${CLOUD?'共有している全員のデータが置き換わります。':''}よろしいですか？`))return;S={records:o.records,settings:Object.assign(defaults().settings,o.settings||{}),times:Array.isArray(o.times)?o.times:[],running:o.running||{}};save();refresh();toast('復元しました')}catch(err){alert('復元できませんでした：'+err.message)}};
+$('#sample').onclick=loadSample;
+$('#wipe').onclick=()=>{if(!confirm(CLOUD?'共有している全員のデータ（日次入力・出荷時間の記録）をクラウドから削除します。元に戻せません。よろしいですか？':'全データ（日次入力・出荷時間の記録）を削除します。元に戻せません。よろしいですか？'))return;S.records=[];S.times=[];S.running={};save();refresh();toast('削除しました')};
+
+buildCarForm();refresh();fillForm(null);
+const isPhone=()=>matchMedia('(max-width:720px)').matches;
+if(isPhone())go('timer');   // スマホは出荷時間（タイマー）から開く
+if(CLOUD){setSync('loading');$('#cloudRow').style.display='';$('#logoutBtn').onclick=cloudLogout;
+  $('#dataNote').textContent='データはクラウド（Supabase）に保存され、同じURLを開いている全員のPC・スマホにすぐ反映されます。念のため、ときどき「バックアップを保存」してください。';
+  $('#sample').style.display='none';cloudInit()}
+</script>
+</body>
+</html>
