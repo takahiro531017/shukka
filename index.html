@@ -342,6 +342,11 @@ td.l,th.l{text-align:left}
   .tl{padding:8px 9px}.tl .btn{padding:6px 10px}
   .tm-who{width:100%}
   .row>label.f{flex:1 1 100%}
+  /* 左右に動かないように：はみ出しを切る・7列の標準時間は2列に・iPhoneで入力時に拡大されないよう文字16px */
+  html,body{overflow-x:hidden;overflow-x:clip;max-width:100%}
+  .res{grid-template-columns:1fr 1fr!important}
+  input,select,textarea{font-size:16px!important}
+  img,canvas,svg{max-width:100%}
 }
 @media print{body::before,.side,.top select,.btn{display:none}.wrap{padding:0}.card,.kpi{box-shadow:none}}
 </style>
