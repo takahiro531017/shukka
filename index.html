@@ -545,6 +545,29 @@ tr:hover td{background:#f7f8f5}
   .tm.big{padding:28px 14px 18px}
   .tm.big .clk{font-size:64px}
 }
+/* スマホ：スタートしたらタイマーを全画面に */
+body.tm-lock{overflow:hidden}
+.tm-fbar{display:none}
+.tm.big.full{position:fixed;inset:0;z-index:150;max-width:none;margin:0;border-radius:0;overflow-y:auto;overscroll-behavior:contain;
+  justify-content:flex-start;gap:12px;padding:calc(env(safe-area-inset-top) + 64px) 18px calc(env(safe-area-inset-bottom) + 28px)}
+.tm.big.full::before{height:10px}
+.tm.big.full .tm-fbar{display:flex;align-items:center;gap:10px;position:absolute;left:0;right:0;top:calc(env(safe-area-inset-top) + 18px);padding:0 14px}
+.tm-fwho{flex:1;font-size:13px;font-weight:700;color:#9fb0ba;text-align:left}
+.tm-min{border:1px solid rgba(255,255,255,.28);background:transparent;color:#fff;font:inherit;font-size:13px;font-weight:700;border-radius:6px;height:36px;padding:0 14px;cursor:pointer}
+.tm-min:active{background:rgba(255,255,255,.1)}
+.tm.big.full .tm-me{display:none}
+.tm.big.full>.hd{margin-top:auto}
+.tm.big.full>:last-child{margin-bottom:auto}
+.tm.big.full .hd{font-size:20px;flex-wrap:wrap;white-space:normal}
+.tm.big.full .hd span{white-space:normal}
+.tm.big.full .clk{font-size:min(25vw,128px);margin:6px 0 2px}
+.tm.big.full .rng{font-size:18px}
+.tm.big.full .ctl,.tm.big.full .tm-ses,.tm.big.full .tm-peers,.tm.big.full .ctl2{max-width:460px}
+.tm.big.full .ctl .btn{height:72px;font-size:21px}
+.tm.big.full .ctl input{height:72px}
+.tm.big .ctl2 .tm-exp{color:#fff;border:1px solid rgba(255,255,255,.28)}
+.toast{z-index:400}
+
 /* ？の説明ポップアップ */
 .tip-scrim{display:none;position:fixed;inset:0;z-index:180}
 .tip-scrim.on{display:block}
@@ -1291,7 +1314,14 @@ function setWho(v){state.who=String(v||'').replace(/[|]/g,'').trim().slice(0,20)
 const rk=(code,who)=>who?code+'|'+who:code, rCode=k=>k.split('|')[0], rWho=k=>k.includes('|')?k.slice(k.indexOf('|')+1):'';
 const rLabel=k=>corpName(rCode(k))+(rWho(k)?`（${rWho(k)}）`:'');
 const runKeysOf=code=>Object.keys(RUN()).filter(k=>rCode(k)===code);
-function tmStart(k){const R=RUN(),r=R[k];
+// スマホで自分のタイマーをスタートしたら全画面（終了・記録せずに消すで戻る／「小さくする」でも戻れる）
+const tmPhone=()=>matchMedia('(max-width:720px)').matches;
+const tmMine=k=>k===rk(state.tmSel,myWho());
+function tmSetFull(v){state.tmFull=!!v;renderTmGrid()}
+let tmWake=null,tmWakeBusy=false;
+async function tmWakeLock(on){try{if(on&&!tmWake&&!tmWakeBusy&&navigator.wakeLock&&document.visibilityState==='visible'){tmWakeBusy=true;try{tmWake=await navigator.wakeLock.request('screen')}finally{tmWakeBusy=false}if(!tmWake)return;tmWake.addEventListener('release',()=>{tmWake=null})}else if(!on&&tmWake){const w=tmWake;tmWake=null;await w.release()}}catch(e){}}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&document.body.classList.contains('tm-lock'))tmWakeLock(true)});
+function tmStart(k){const R=RUN(),r=R[k];if(tmMine(k)&&tmPhone())state.tmFull=true;
   if(r){tmNorm(r);if(r.seg)return;r.seg=Date.now();save();tmRerender();toast(`${rLabel(k)} 再スタート`);return}
   const t=Date.now(),code=rCode(k);R[k]={start:t,n:Math.max(1,num(state.tmN[code])||1),segs:[],seg:t,who:rWho(k)};save();tmRerender();toast(`${rLabel(k)} スタート`)}
 function tmRerender(){if(state.page==='timer'){renderTmGrid();renderTmLog();renderTmSum()}else render()}
@@ -1299,8 +1329,8 @@ function tmStop(k){const r=RUN()[k];if(!isRun(r))return;r.segs.push([r.seg,Date.
 function tmFinish(k){const R=RUN(),r=R[k];if(!r)return;tmNorm(r);if(r.seg){r.segs.push([r.seg,Date.now()]);r.seg=null}
   const ms=tmAcc(r);if(ms<5000&&!confirm('5秒未満です。このまま記録しますか？')){save();tmRerender();return}
   const end=tmLastEnd(r),rec={id:end.toString(36)+Math.random().toString(36).slice(2,5),date:toDS(new Date(r.start)),code:rCode(k),start:r.start,end,sec:Math.round(ms/1000),n:r.n||1,segs:r.segs};if(rWho(k))rec.who=rWho(k);
-  TIMES().push(rec);delete R[k];save();tmRerender();toast(`${rLabel(k)} 終了：${durJ(ms/1000)} を記録しました`)}
-function tmCancel(k){const r=RUN()[k];if(!r||!confirm(`${rLabel(k)} の今回の計測（${hmOf(r.start)}〜）を記録せずに消しますか？`))return;delete RUN()[k];save();tmRerender();toast('記録せずに消しました')}
+  TIMES().push(rec);delete R[k];if(tmMine(k))state.tmFull=false;save();tmRerender();toast(`${rLabel(k)} 終了：${durJ(ms/1000)} を記録しました`)}
+function tmCancel(k){const r=RUN()[k];if(!r||!confirm(`${rLabel(k)} の今回の計測（${hmOf(r.start)}〜）を記録せずに消しますか？`))return;delete RUN()[k];if(tmMine(k))state.tmFull=false;save();tmRerender();toast('記録せずに消しました')}
 function tmStopAll(){const ks=Object.keys(RUN()).filter(k=>isRun(RUN()[k]));if(!ks.length)return;if(!confirm(`計測中の ${ks.length}件 をすべてストップ（一時停止）します。ほかのスマホで計っている分も止まります。よろしいですか？`))return;const t=Date.now();ks.forEach(k=>{const r=RUN()[k];r.segs.push([r.seg,t]);r.seg=null});save();render();toast('すべてストップしました')}
 function tmSetN(k,v){v=Math.max(1,num(v)||1);state.tmN[rCode(k)]=v;const r=RUN()[k];if(r){r.n=v;save()}}
 function tmDel(id){const t=TIMES().find(x=>x.id===id);if(!t||!confirm(`${corpName(t.code)}${t.who?`（${t.who}）`:''} ${hmOf(t.start)}〜${hmOf(t.end)} の記録を削除しますか？`))return;S.times=TIMES().filter(x=>x.id!==id);save();renderTmGrid();renderTmLog();renderTmSum();toast('削除しました')}
@@ -1341,7 +1371,10 @@ function renderTmGrid(){const g=$('#tmGrid');if(!g)return;const R=RUN(),all=CORP
   const r=R[mk],run=isRun(r),pend=isPend(r),t=todayCorp(c.code),ses=TIMES().filter(x=>x.date===today&&x.code===c.code).sort((a,b)=>a.start-b.start),last=[...ses].reverse().find(x=>(x.who||'')===me);
   const peers=runKeysOf(c.code).filter(k=>k!==mk),others=Object.keys(R).filter(k=>rCode(k)!==c.code);
   const peerRow=k=>{const p=R[k],ru=isRun(p),kk=esc(k);return`<div class="tm-peer${ru?' run':''}"><span class="who">${ru?'<i class="livedot"></i>':'Ⅱ '}${esc(rWho(k)||'名前なし')}</span><b${ru?` data-run="${tmV0(p)}"`:''}>${durFmt(tmEl(p))}</b><span class="muted">${p.n||1}人</span><span class="pb">${ru?`<button class="btn sm" data-k="${kk}" onclick="tmStop(this.dataset.k)">ストップ</button>`:`<button class="btn sm" data-k="${kk}" onclick="tmStart(this.dataset.k)">再スタート</button>`}<button class="btn sm" data-k="${kk}" onclick="tmFinish(this.dataset.k)">終了</button></span></div>`};
-  g.innerHTML=`<div class="tm big${run?' run':pend?' pend':''}">
+  const full=!!(r&&state.tmFull&&tmPhone());
+  document.body.classList.toggle('tm-lock',full);tmWakeLock(full&&run);
+  g.innerHTML=`<div class="tm big${run?' run':pend?' pend':''}${full?' full':''}">
+    ${full?`<div class="tm-fbar"><span class="tm-fwho">${me?esc(me):''}</span><button class="tm-min" onclick="tmSetFull(false)">小さくする</button></div>`:''}
     <div class="hd"><code>${esc(c.code)}</code><span>${esc(c.name)}</span>${run?'<i class="livedot"></i>':''}</div>
     ${me?`<div class="tm-me">${esc(me)} さんのタイマー</div>`:''}
     <div class="lb">${run?'計測中':pend?'一時停止中 ― 再スタートで続きから／終了で記録して0に戻ります':'0:00:00 から計ります'}</div>
@@ -1349,7 +1382,7 @@ function renderTmGrid(){const g=$('#tmGrid');if(!g)return;const R=RUN(),all=CORP
     <div class="rng">${r?`（${hmOf(r.start)} 〜 ${run?'<span class="now">計測中</span>':`${hmOf(tmLastEnd(r))} 一時停止`}）`:last?`前回 ${durFmt(tsec(last))}（${hmOf(last.start)} 〜 ${hmOf(last.end)}）`:'（-- : -- 〜 -- : --）'}</div>
     ${r&&(r.segs.length>1||(r.segs.length&&r.seg))?`<div class="rng segs">${segTxt(r.segs)}${r.seg?` / ${hmOf(r.seg)}〜`:''}</div>`:''}
     <div class="ctl"><label>人数<input type="number" min="1" step="1" value="${r?r.n:(state.tmN[c.code]||1)}" data-k="${cc}" onchange="tmSetN(this.dataset.k,this.value)"></label>${run?`<button class="btn stop" data-k="${cc}" onclick="tmStop(this.dataset.k)">■ ストップ</button>`:`<button class="btn go" data-k="${cc}" onclick="tmStart(this.dataset.k)">▶ ${pend?'再スタート':'スタート'}</button>`}${r?`<button class="btn ok" data-k="${cc}" onclick="tmFinish(this.dataset.k)">✓ 終了</button>`:''}</div>
-    ${r?`<div class="ctl2"><button class="btn sm danger" data-k="${cc}" onclick="tmCancel(this.dataset.k)">記録せずに消す</button></div>`:''}
+    ${r?`<div class="ctl2">${!full&&tmPhone()?`<button class="btn sm tm-exp" onclick="tmSetFull(true)">全画面で見る</button>`:''}<button class="btn sm danger" data-k="${cc}" onclick="tmCancel(this.dataset.k)">記録せずに消す</button></div>`:''}
     ${peers.length?`<div class="tm-peers"><div class="muted" style="font-size:11.5px;margin-bottom:2px">この法人をほかの人も計測中（ここからも操作できます）</div>${peers.map(peerRow).join('')}</div>`:''}
     <div class="sub">今日の合計（全員） <b>${durJ(t.sec)}</b>（${t.cnt}回）</div>
     ${ses.length?`<div class="tm-ses">${ses.map((x,i)=>`<div><span class="muted">${i+1}回目</span><span>${x.who?`<b class="wh">${esc(x.who)}</b> `:''}${x.segs&&x.segs.length>1?segTxt(x.segs):`${hmOf(x.start)} 〜 ${hmOf(x.end)}`}</span><b>${durFmt(tsec(x))}</b><span class="muted">${x.n||1}人</span></div>`).join('')}</div>`:''}
@@ -1696,7 +1729,7 @@ function loadSample(){
 
 /* ---------- 画面切替 ---------- */
 const titles={dash:'ダッシュボード',input:'日次入力',timer:'出荷時間',analysis:'分析',weekday:'曜日別',carrier:'運送会社別',corp:'法人別',glossary:'用語・計算式',plan:'人員計画',settings:'設定・データ'};
-function go(p){state.page=p;$$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));$$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));$('#ttl').textContent=titles[p];$('#eyebrow').textContent=EYEBROW[p];
+function go(p){state.page=p;if(p!=='timer'){document.body.classList.remove('tm-lock');tmWakeLock(false)}$$('.nav button').forEach(b=>b.classList.toggle('on',b.dataset.p===p));$$('.page').forEach(s=>s.classList.toggle('on',s.id==='p-'+p));$('#ttl').textContent=titles[p];$('#eyebrow').textContent=EYEBROW[p];
   $('#period').style.visibility=(p==='dash'||p==='analysis'||p==='weekday'||p==='carrier'||p==='corp'||p==='timer'||p==='plan')?'visible':'hidden';render();window.scrollTo(0,0)}
 function render(){const p=state.page;if(p==='dash')renderDash();else if(p==='analysis')renderAnalysis();else if(p==='weekday')renderWeekday();else if(p==='carrier')renderCarrier();else if(p==='corp')renderCorp();else if(p==='timer')renderTimer();else if(p==='glossary')renderGlossary();else if(p==='input'){renderRecords();preview()}else if(p==='plan')renderPlan();else renderSettings()}
 function refresh(){$('#siteName').textContent=S.settings.site||'商品管理（出荷）';buildPeriod();modeLabels();render()}
