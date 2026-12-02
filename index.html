@@ -545,10 +545,40 @@ tr:hover td{background:#f7f8f5}
   .tm.big{padding:28px 14px 18px}
   .tm.big .clk{font-size:64px}
 }
-@media (prefers-reduced-motion:reduce){.tm.big.run::before{animation:none}.livedot{animation:none}}
+/* ？の説明ポップアップ */
+.tip-scrim{display:none;position:fixed;inset:0;z-index:180}
+.tip-scrim.on{display:block}
+.tip{display:none;position:fixed;z-index:190;width:min(420px,calc(100vw - 24px));max-height:min(70vh,560px);flex-direction:column;background:#fff;border-radius:10px;border-top:5px solid var(--line-y);box-shadow:0 24px 60px -20px rgba(31,44,53,.55),0 0 0 1px rgba(31,44,53,.08);color:var(--text);text-align:left;font-weight:400;letter-spacing:.02em}
+.tip.on{display:flex;animation:tipIn .16s ease-out}
+@keyframes tipIn{from{opacity:0;transform:translateY(4px)}}
+.tip-hd{display:flex;align-items:flex-start;gap:10px;padding:14px 14px 6px 18px}
+.tip-hd h4{margin:0;font-size:16px;font-weight:900;flex:1;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 8px;line-height:1.4}
+.tip-hd h4 small{font-size:11.5px;font-weight:400;color:var(--faint)}
+.tip-x{border:0;background:var(--floor);width:30px;height:30px;border-radius:6px;font-size:18px;line-height:1;cursor:pointer;color:var(--sub);flex:none}
+.tip-x:hover{background:var(--floor2);color:var(--text)}
+.tip-bd{padding:0 18px 4px;overflow-y:auto}
+.tip-bd p{margin:4px 0 0;font-size:13px;line-height:1.85;color:#34444e}
+.tip-bd .ex{margin-top:8px;font-size:12.5px;color:#34444e;background:#f6f7f4;border-radius:6px;padding:8px 10px;line-height:1.7}
+.tip-bd .ex::before{content:"例　";font-weight:700;color:var(--kraft)}
+.tip-bd .now{margin-top:8px;font-size:12.5px;color:var(--sig-g);background:#e5f3ec;border-radius:6px;padding:8px 10px}
+.tip-bd .fx{font-size:12.5px}
+.tip-ft{padding:10px 18px 14px;display:flex;justify-content:flex-end}
+.kpi .q,.card h2 .q{position:relative}
+@media (max-width:720px){
+  .tip-scrim.on{background:rgba(31,44,53,.45)}
+  .tip{left:0!important;right:0;bottom:0;top:auto!important;width:100%;max-height:78vh;border-radius:14px 14px 0 0;padding-bottom:env(safe-area-inset-bottom)}
+  .tip.on{animation:tipUp .2s ease-out}
+  @keyframes tipUp{from{transform:translateY(30px);opacity:0}}
+  .tip-hd h4{font-size:17px}
+  .tip-bd p{font-size:14px}
+  .tip-x{width:36px;height:36px}
+}
+@media (prefers-reduced-motion:reduce){.tm.big.run::before{animation:none}.livedot{animation:none}.tip.on{animation:none}}
 </style>
 </head>
 <body>
+<div class="tip-scrim" id="tipScrim" onclick="closeTip()"></div>
+<div class="tip" id="tip" role="dialog" aria-label="用語の説明"></div>
 <div class="app" id="app">
 <div class="scrim" id="scrim"></div>
 <aside class="side">
@@ -656,7 +686,7 @@ tr:hover td{background:#f7f8f5}
   <!-- 人員計画 -->
   <section class="page" id="p-plan">
     <div class="card">
-      <h2>翌日・当日の必要人員を計算<button class="q" title="意味と計算式" onclick="showTerm('needpt')">?</button> <span class="note">物量の見込みから、何人時・パート何人必要かを出します</span></h2>
+      <h2>翌日・当日の必要人員を計算<button class="q" title="意味と計算式" aria-haspopup="dialog" onclick="event.stopPropagation();popTerm('needpt',this)">?</button> <span class="note">物量の見込みから、何人時・パート何人必要かを出します</span></h2>
       <div class="form" style="grid-template-columns:150px repeat(4,1fr) 1.3fr">
         <label class="f">予定日<input type="date" id="pDate"></label>
         <label class="f">出荷アイテム数<input type="number" id="pItems" min="0"></label>
@@ -1048,7 +1078,7 @@ function renderDash(){
   <div class="grid g2">
     <div class="card"><h2>改善ヒント <span class="note">データから自動で出しています</span></h2>${hints(cur,rg,A).map(h=>`<div class="hint ${h.c}"><span class="ico">${h.i}</span><div><b>${h.t}</b><p>${h.p}</p></div></div>`).join('')}</div>
     <div class="card"><h2>遅かった日 ワースト5${Q('slow')} <span class="note">${FIT?'物量の中身を考慮した標準時間との比較':'個数生産性の低い順'}</span></h2>${worst(cur)}
-      <div class="explain"><b>物量補正の効率とは？</b><a href="#" onclick="showTerm('eff');return false" style="color:var(--accent);margin-left:6px">計算式を見る →</a> 「アイテム数が多い日」「個数が多い日」は時間がかかって当然なので、過去データから<b>1行・1個あたりの標準時間</b>を割り出し、その日の物量なら何人時が妥当だったか（標準人時）と実績を比べた値です。<b>100%＝いつもどおりのペース</b>、90%なら1割余分にかかった日です。</div></div>
+      <div class="explain"><b>物量補正の効率とは？</b><a href="#" onclick="event.stopPropagation();popTerm('eff',this);return false" style="color:var(--accent);margin-left:6px">計算式を見る →</a> 「アイテム数が多い日」「個数が多い日」は時間がかかって当然なので、過去データから<b>1行・1個あたりの標準時間</b>を割り出し、その日の物量なら何人時が妥当だったか（標準人時）と実績を比べた値です。<b>100%＝いつもどおりのペース</b>、90%なら1割余分にかかった日です。</div></div>
   </div>`;
   dashTimeChart();
   const lab=cur.map(r=>md(r.date)+'('+WD[wd(r.date)]+')');
@@ -1407,7 +1437,7 @@ const GLOSS=[
  {cat:'基本の数字',k:'cnt',t:'出荷件数',y:'送り状数・口数',m:'運送会社ごとに入力した件数（送り状の数）の合計です。送り状の発行・貼付・仕分け・積込みなど、件数に比例する作業の量を表します。',f:'出荷件数 ＝ 運送会社ごとの件数の合計',w:['日次入力','運送会社別','人員計画']},
  {cat:'基本の数字',k:'inbound',t:'入荷アイテム数・入荷数量',m:'その日に入荷した明細の行数と数量です。入荷作業にかかった時間を標準時間から差し引いて評価するために使います（入力は任意）。',w:['日次入力','分析']},
  {cat:'基本の数字',k:'corp',t:'法人別 出荷アイテム数・個数',y:'得意先別',m:'出荷アイテム数（行）と個数を、出荷先の法人（得意先）ごとに分けた数字です。日次入力のプルダウンで法人を選んで入力します（複数選択可・入力は任意）。出荷アイテム数・個数の欄を空にした場合は、法人別の合計が自動で入ります。法人は設定でコードと名前を変更できます。',f:'法人計 ＝ 選んだ法人のアイテム数（個数）の合計\n1行あたり個数 ＝ その法人の個数 ÷ その法人のアイテム数\nカバー率 ＝ 法人計の個数 ÷ 出荷個数全体',w:['日次入力','法人別'],now:c=>{const t=sum((c.cur||[]).map(r=>corpSum(r,'pcs')));return t&&c.A&&c.A.pcs?`${c.rg.label}：法人計 ${fmt(t)}個（全体の ${pct(t/c.A.pcs)}）`:''}},
- {cat:'人と時間',k:'shiptime',t:'出荷時間（法人別・計測）',y:'ストップウォッチ',m:'「出荷時間」画面で、法人ごとの出荷作業を計った時間です。「スタート」で計り始め、「ストップ」で一時停止（休憩などで止めた間は数えません）、「再スタート」で続きから何回でも計れます。「終了」を押した時点で記録され、カウントは0に戻ります。スマホごとに「あなたの名前」を入れると、同じ法人を何人でも別々のタイマーで計れて、全員の時間が法人の合計になります（ほかの人のタイマーも画面から止められます）。1日に何回計っても合計されます。人数を入れておくと人時に直せるので、法人ごとの手間（1人1時間で何個出せたか）を比べられます。計り忘れは手入力で追加、間違いは削除できます。',f:'出荷時間 ＝ 動いていた時間の合計（スタート／再スタート〜ストップの合計。一時停止中は含めない）\n計測人時 ＝ 出荷時間（h）× 人数\n個/人時（計測）＝ その法人の出荷個数 ÷ その法人の計測人時\n（日次入力で法人別の個数を入れた日だけで計算）',ex:'ヤマダデンキ 1時間30分 × 2人 ＝ 3人時、出荷 450個 → 150個/人時',w:['出荷時間','ダッシュボード','法人別'],now:c=>{const X=shipTimeStats(tmRange());return X.length?`${tmRange().label}：${X.length}社・合計 ${durJ(sum(X.map(x=>x.sec)))}`:''}},
+ {cat:'人と時間',k:'shiptime',t:'出荷時間（法人別・計測）',y:'ストップウォッチ',m:'「出荷時間」画面で、法人ごとの出荷作業を計った時間です。「スタート」で計り始め、「ストップ」で一時停止（休憩などで止めた間は数えません）、「再スタート」で続きから何回でも計れます。「終了」を押した時点で記録され、カウントは0に戻ります。スマホごとに「担当者」を選ぶと、同じ法人を何人でも別々のタイマーで計れて、全員の時間が法人の合計になります（ほかの人のタイマーも画面から止められます）。1日に何回計っても合計されます。人数を入れておくと人時に直せるので、法人ごとの手間（1人1時間で何個出せたか）を比べられます。計り忘れは手入力で追加、間違いは削除できます。',f:'出荷時間 ＝ 動いていた時間の合計（スタート／再スタート〜ストップの合計。一時停止中は含めない）\n計測人時 ＝ 出荷時間（h）× 人数\n個/人時（計測）＝ その法人の出荷個数 ÷ その法人の計測人時\n（日次入力で法人別の個数を入れた日だけで計算）',ex:'ヤマダデンキ 1時間30分 × 2人 ＝ 3人時、出荷 450個 → 150個/人時',w:['出荷時間','ダッシュボード','法人別'],now:c=>{const X=shipTimeStats(tmRange());return X.length?`${tmRange().label}：${X.length}社・合計 ${durJ(sum(X.map(x=>x.sec)))}`:''}},
  {cat:'基本の数字',k:'sales',t:'売上高',m:'その日の出荷分の売上金額（円）です。人時売上高・人件費率の計算に使います。売上高を入れていない日は、売上関係の計算から外します。',w:['日次入力','ダッシュボード']},
  {cat:'人と時間',k:'mh',t:'人時（にんじ）',y:'マンアワー',m:'「1人が1時間働いた量」を1とする作業量の単位です。3人が8時間働けば24人時。人数と時間をまとめて比べられます。',f:'正社員人時 ＝ 正社員の人数 × 1人あたり平均実働時間\nパート人時 ＝ パートの人数 × 1人あたり平均実働時間\n（設定で「合計人時をそのまま入力」にした場合は、入力した値そのもの）',ex:'正社員3人×8時間＋パート4人×6時間 ＝ 24＋24 ＝ 48人時',w:['日次入力','すべての画面']},
  {cat:'人と時間',k:'totalmh',t:'総人時',m:'正社員とパートの人時を足した、その日の作業量の合計です。生産性の計算の分母になります。',f:'総人時 ＝ 正社員人時 ＋ パート人時',w:['すべての画面']},
@@ -1453,7 +1483,25 @@ function renderGlossary(target){
   $$('.gl-cats button').forEach(b=>b.onclick=()=>{glossCat=b.dataset.c;renderGlossary()});
   if(target){const t=document.getElementById('t-'+target);if(t){setTimeout(()=>{t.scrollIntoView({behavior:'smooth',block:'center'});t.classList.add('hl');setTimeout(()=>t.classList.remove('hl'),2200)},60)}}}
 function showTerm(k){glossCat='すべて';glossQ='';go('glossary');renderGlossary(k)}
-const Q=k=>`<button class="q" title="意味と計算式" onclick="event.stopPropagation();showTerm('${k}')">?</button>`;
+const Q=k=>`<button class="q" title="意味と計算式" aria-haspopup="dialog" onclick="event.stopPropagation();popTerm('${k}',this)">?</button>`;
+// ？を押すと、その場に用語の説明を出す（PC＝ボタンのそばに吹き出し、スマホ＝画面の下からシート）
+function popTerm(k,btn){const g=GLOSS.find(x=>x.k===k);if(!g){showTerm(k);return}
+  const tip=$('#tip');if(tip.classList.contains('on')&&tip.dataset.k===k){closeTip();return}
+  let nw='';try{const rows=data(),rg=rows.length?getRange(rows):null;nw=g.now?g.now({rg,cur:rg?inR(rows,rg):[],A:rg?agg(inR(rows,rg)):null}):''}catch(e){}
+  tip.dataset.k=k;
+  tip.innerHTML=`<div class="tip-hd"><h4>${g.t}${g.y?`<small>${g.y}</small>`:''}</h4><button class="tip-x" aria-label="閉じる" onclick="closeTip()">×</button></div>
+    <div class="tip-bd"><p>${g.m}</p>${g.f?`<div class="fx">${g.f.replace(/\n/g,'<br>').replace(/　/g,'&emsp;')}</div>`:''}${g.ex?`<div class="ex">${g.ex}</div>`:''}${nw?`<div class="now">${nw}</div>`:''}</div>
+    <div class="tip-ft"><button class="btn sm" onclick="closeTip();showTerm('${k}')">用語集で見る</button></div>`;
+  tip.classList.add('on');$('#tipScrim').classList.add('on');
+  if(matchMedia('(max-width:720px)').matches){tip.style.left=tip.style.top='';}
+  else{const r=btn.getBoundingClientRect(),w=tip.offsetWidth,h=tip.offsetHeight,vw=innerWidth,vh=innerHeight;
+    let x=Math.min(Math.max(12,r.left+r.width/2-w/2),vw-w-12),y=r.bottom+10;if(y+h>vh-12)y=Math.max(12,r.top-h-10);
+    tip.style.left=x+'px';tip.style.top=y+'px'}
+  tip.querySelector('.tip-x').focus({preventScroll:true})}
+function closeTip(){const t=$('#tip');if(!t)return;t.classList.remove('on');$('#tipScrim').classList.remove('on')}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeTip()});
+addEventListener('resize',closeTip);
+addEventListener('scroll',()=>{if(!matchMedia('(max-width:720px)').matches)closeTip()},{passive:true});
 
 /* ---------- 入力 ---------- */
 function modeLabels(){const t=S.settings.inputMode==='total'?'実働（合計人時）':'実働（1人平均h）';$$('.hLbl').forEach(e=>e.textContent=t)}
