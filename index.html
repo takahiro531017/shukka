@@ -545,6 +545,33 @@ tr:hover td{background:#f7f8f5}
   .tm.big{padding:28px 14px 18px}
   .tm.big .clk{font-size:64px}
 }
+/* 計測する法人：自作の一覧（1社1行、長い名前は…で切る） */
+.tmp{position:relative;display:flex;flex-direction:column;gap:6px}
+.tm-who{width:auto;min-width:210px;white-space:nowrap}
+.tm-who select{height:48px;font-weight:700}
+.tmp-lb{font-size:11.5px;color:var(--sub);font-weight:700;letter-spacing:.03em}
+.tmp-btn,.tmp-row{display:flex;align-items:center;gap:10px;width:100%;min-width:0;font:inherit;text-align:left;cursor:pointer;color:var(--text);white-space:nowrap}
+.tmp-btn{height:48px;padding:0 38px 0 12px;border:1px solid #c9cec6;border-radius:6px;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235a6870' stroke-width='2.5' stroke-linecap='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") no-repeat right 14px center;font-size:15px;font-weight:700}
+.tmp-btn:hover{border-color:#a9b0a6}
+.tmp code{flex:none;font-family:var(--num);font-size:12px;font-weight:700;color:#7a5427;background:var(--kraft-l);border-radius:3px;padding:2px 7px}
+.tmp-nm{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.tmp-st{flex:none;display:inline-flex;align-items:center;gap:5px;font-style:normal;font-size:11.5px;font-weight:700;border-radius:4px;padding:2px 8px}
+.tmp-st.run{background:#e5f3ec;color:var(--sig-g)}
+.tmp-st.pend{background:#fdf3dc;color:var(--warn)}
+.tmp-st.done{background:var(--floor);color:var(--sub)}
+.tmp-pop{display:none;position:absolute;left:0;right:0;top:calc(100% + 6px);z-index:60;max-height:360px;overflow-y:auto;background:#fff;border:1px solid var(--line);border-radius:8px;box-shadow:0 20px 44px -18px rgba(31,44,53,.45);padding:6px}
+.tmp-pop.on{display:block}
+.tmp-row{border:0;background:none;border-radius:6px;padding:0 10px;height:44px;font-size:14px}
+.tmp-row:hover{background:var(--floor)}
+.tmp-row.on{background:var(--steel);color:#fff}
+.tmp-row.on code{background:var(--kraft);color:#fff}
+.tmp-row+.tmp-row{margin-top:2px}
+@media (max-width:720px){
+  body.tmp-open{overflow:hidden}
+  .tmp-pop{position:fixed;left:0;right:0;bottom:0;top:auto;z-index:175;max-height:72vh;border:0;border-radius:14px 14px 0 0;border-top:5px solid var(--line-y);padding:10px 10px calc(env(safe-area-inset-bottom) + 12px);box-shadow:0 0 0 100vmax rgba(31,44,53,.45)}
+  .tmp-row{height:52px;font-size:15px}
+}
+
 /* スマホ：スタートしたらタイマーを全画面に */
 body.tm-lock{overflow:hidden}
 .tm-fbar{display:none}
@@ -1318,6 +1345,11 @@ const runKeysOf=code=>Object.keys(RUN()).filter(k=>rCode(k)===code);
 const tmPhone=()=>matchMedia('(max-width:720px)').matches;
 const tmMine=k=>k===rk(state.tmSel,myWho());
 function tmSetFull(v){state.tmFull=!!v;renderTmGrid()}
+function tmPickToggle(on){const p=$('#tmPop');if(!p)return;on=on==null?!p.classList.contains('on'):on;p.classList.toggle('on',on);document.body.classList.toggle('tmp-open',on&&tmPhone());
+  if(on){const s=p.querySelector('.tmp-row.on');if(s)p.scrollTop=Math.max(0,s.offsetTop-p.clientHeight/2+s.offsetHeight/2)}}
+function tmPick(code){state.tmSel=code;try{localStorage.setItem(KEY+'.tmSel',code)}catch(x){}tmPickToggle(false);renderTmGrid()}
+document.addEventListener('click',e=>{const p=$('#tmPop');if(p&&p.classList.contains('on')&&!e.target.closest('.tmp-pop'))tmPickToggle(false)});
+document.addEventListener('keydown',e=>{if(e.key==='Escape')tmPickToggle(false)});
 let tmWake=null,tmWakeBusy=false;
 async function tmWakeLock(on){try{if(on&&!tmWake&&!tmWakeBusy&&navigator.wakeLock&&document.visibilityState==='visible'){tmWakeBusy=true;try{tmWake=await navigator.wakeLock.request('screen')}finally{tmWakeBusy=false}if(!tmWake)return;tmWake.addEventListener('release',()=>{tmWake=null})}else if(!on&&tmWake){const w=tmWake;tmWake=null;await w.release()}}catch(e){}}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&document.body.classList.contains('tm-lock'))tmWakeLock(true)});
@@ -1341,7 +1373,7 @@ function renderTimer(){
   const el=$('#p-timer');if(!state.tmDate)state.tmDate=toDS(new Date());
   if(!CORPS().length){el.innerHTML='<div class="card empty"><h3>法人が登録されていません</h3><p>「設定・データ」の法人欄に「コード 名前」を入れてください。</p></div>';return}
   el.innerHTML=`<div class="card"><h2>法人別 出荷時間の計測${Q('shiptime')} <span class="note">プルダウンで法人を選び、「スタート」で計測、「ストップ」で一時停止、「再スタート」で続きから。作業が終わったら「終了」で記録して0に戻ります</span></h2>
-    <div class="tm-bar"><label class="f tm-who">担当者<span class="muted" style="font-weight:400">（このスマホで計る人）</span><select id="tmWho">${whoOptions()}</select></label><label class="f" style="min-width:min(420px,100%)">計測する法人<select id="tmSel" class="tm-sel"></select></label><span id="tmStats" style="align-self:flex-end"></span><span class="sp" style="flex:1"></span><button class="btn" id="tmStopAll" style="align-self:flex-end">計測中をすべてストップ</button></div>
+    <div class="tm-bar"><label class="f tm-who">担当者<span class="muted" style="font-weight:400">（このスマホで計る人）</span><select id="tmWho">${whoOptions()}</select></label><div class="f tmp" style="min-width:min(420px,100%)"><span class="tmp-lb">計測する法人</span><button type="button" class="tmp-btn" id="tmSelBtn" aria-haspopup="listbox" onclick="event.stopPropagation();tmPickToggle()"></button><div class="tmp-pop" id="tmPop" role="listbox"></div></div><span id="tmStats" style="align-self:flex-end"></span><span class="sp" style="flex:1"></span><button class="btn" id="tmStopAll" style="align-self:flex-end">計測中をすべてストップ</button></div>
     <div id="tmGrid"></div>
     <p class="muted" style="margin-top:12px">人数＝その法人の出荷を何人でやったか（人時＝時間×人数）。計測中にページを閉じても、開き直せば続きから計れます。</p></div>
   <div class="grid g2" style="grid-template-columns:1fr 1.25fr">
@@ -1357,7 +1389,6 @@ function renderTimer(){
         <div><button class="btn" id="tmAddBtn">追加</button></div></div></div>
     <div class="card" id="tmSum"></div>
   </div>`;
-  $('#tmSel').onchange=e=>{state.tmSel=e.target.value;try{localStorage.setItem(KEY+'.tmSel',state.tmSel)}catch(x){}renderTmGrid()};
   $('#tmWho').onchange=e=>{setWho(e.target.value);toast(state.who?`担当者：${state.who}`:'担当者を外しました（法人ごとに1つのタイマーを共有）')};
   $('#tmStopAll').onclick=tmStopAll;$('#tmDate').onchange=e=>{state.tmDate=e.target.value;$('#tmADate').value=e.target.value;renderTmLog()};$('#tmAddBtn').onclick=tmAdd;
   renderTmGrid();renderTmLog();renderTmSum()}
@@ -1365,7 +1396,13 @@ function renderTmGrid(){const g=$('#tmGrid');if(!g)return;const R=RUN(),all=CORP
   if(!state.tmSel){try{state.tmSel=localStorage.getItem(KEY+'.tmSel')||''}catch(x){}}
   if(!all.some(c=>c.code===state.tmSel))state.tmSel=(Object.keys(R)[0]&&rCode(Object.keys(R)[0]))||(all[0]&&all[0].code)||'';
   // プルダウン（全法人・計測中は●、一時停止はⅡ、今日計測済みは✓。何人で計っているかも表示）
-  const sel=$('#tmSel');sel.innerHTML=all.map(c=>{const t=todayCorp(c.code),ks=runKeysOf(c.code),nr=ks.filter(k=>isRun(R[k])).length;return`<option value="${esc(c.code)}">${nr?'● ':ks.length?'Ⅱ ':t.cnt?'✓ ':'　 '}${esc(c.code)}　${esc(c.name)}${nr?`（計測中${ks.length>1?` ${ks.length}人`:''}）`:ks.length?'（一時停止中）':t.cnt?`（今日 ${durJ(t.sec)}）`:''}</option>`}).join('');sel.value=state.tmSel;
+  // 法人の一覧（自作。1社1行：コード・名前（長ければ…）・右に状態）
+  const stOf=c=>{const t=todayCorp(c.code),ks=runKeysOf(c.code),nr=ks.filter(k=>isRun(R[k])).length;
+    return nr?`<i class="tmp-st run"><i class="livedot"></i>計測中${ks.length>1?` ${ks.length}人`:''}</i>`:ks.length?'<i class="tmp-st pend">一時停止</i>':t.cnt?`<i class="tmp-st done">今日 ${durJ(t.sec)}</i>`:''};
+  const rowOf=c=>`<code>${esc(c.code)}</code><span class="tmp-nm">${esc(c.name)}</span>${stOf(c)}`;
+  const cur=all.find(x=>x.code===state.tmSel);
+  $('#tmSelBtn').innerHTML=cur?rowOf(cur):'<span class="tmp-nm">選んでください</span>';
+  $('#tmPop').innerHTML=all.map(c=>`<button type="button" role="option" class="tmp-row${c.code===state.tmSel?' on':''}" aria-selected="${c.code===state.tmSel}" data-c="${esc(c.code)}" onclick="tmPick(this.dataset.c)">${rowOf(c)}</button>`).join('');
   const c=all.find(x=>x.code===state.tmSel);if(!c){g.innerHTML='';return}
   const me=myWho(),mk=rk(c.code,me),cc=esc(mk);
   const r=R[mk],run=isRun(r),pend=isPend(r),t=todayCorp(c.code),ses=TIMES().filter(x=>x.date===today&&x.code===c.code).sort((a,b)=>a.start-b.start),last=[...ses].reverse().find(x=>(x.who||'')===me);
